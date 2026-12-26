@@ -51,9 +51,8 @@ Stack: Node.js 24, pnpm 12, ESM, NestJS 12 with Rspack/SWC, PostgreSQL, Drizzle 
 
 ## Changelog
 
-- Add a changeset with `pnpm changeset` for user-facing changes. Prefix each changeset summary with `added:`, `changed:`, `fixed:`, or `removed:`; without a prefix it falls back to `### Changed`.
-- Generate version entries with `pnpm changeset:version`; do not create release entries by hand.
-- After generation, review and polish the new `CHANGELOG.md` entries to match the existing brief, lightly humorous English style. Preserve version numbers, dates, section headings, factual meaning, and all previous releases.
+- Add a changeset with `pnpm changeset` for user-facing changes.
+- Generate version entries with `pnpm changeset:version` (`changeset version`); do not create release entries by hand.
 
 ## Production data: NestJS Observe
 

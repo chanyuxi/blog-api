@@ -285,9 +285,6 @@ importers:
       '@changesets/cli':
         specifier: ^3.2.0
         version: 3.2.0
-      '@changesets/types':
-        specifier: ^7.1.0
-        version: 7.1.0
       '@chanyuxi/eslint-waltz':
         specifier: ^1.5.1
         version: 1.5.1(@vitest/eslint-plugin@1.6.29(@typescript-eslint/eslint-plugin@8.77.0(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3)(vitest@5.1.2))(eslint-config-flat-gitignore@2.4.0(eslint@10.17.0(jiti@2.7.0)))(eslint-plugin-import-x@4.20.4(@typescript-eslint/parser@8.77.0(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3))(@typescript-eslint/utils@8.77.0(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.17.0(jiti@2.7.0)))(eslint-plugin-jsonc@3.4.2(eslint@10.17.0(jiti@2.7.0)))(eslint-plugin-perfectionist@5.14.0(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3))(eslint@10.17.0(jiti@2.7.0))(jsonc-eslint-parser@3.3.2)(typescript-eslint@8.77.0(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3))
@@ -369,9 +366,6 @@ importers:
       supertest:
         specifier: ^7.0.0
         version: 7.3.2
-      tsx:
-        specifier: ^4.23.16
-        version: 4.23.16
       typescript:
         specifier: ^6.0.2
         version: 6.0.3

@@ -3,7 +3,7 @@
   "baseBranch": "main",
   "access": "public",
   "format": "auto",
-  "changelog": ["../scripts/changelog/index.ts", null],
+  "changelog": "@changesets/cli/changelog",
   "commit": false,
   "ignore": [],
   "fixed": [],
