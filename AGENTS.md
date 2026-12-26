@@ -1,39 +1,57 @@
 # AGENTS.md
 
-## NestJS
+## Project
 
-This app's version of NestJS is likely newer than what you know. https://docs.nestjs.com/llms.txt indexes its documentation, with a markdown page per chapter.
+Self-hosted NestJS 12 API for the Chanyuxi blog. The Vite frontend lives in a separate repository. The API owns authentication (Better Auth), PostgreSQL + Drizzle, Markdown compilation, rate limiting (Redis), optional object storage and AI chat streaming.
 
-The official NestJS agent skills are installed with `npx @nestjs/skills add --agent all`, which also updates them: the mistakes agents make in Nest apps, with recipes checked on the released packages. An agent loads a skill when a task matches it.
+Stack: Node.js 24, pnpm 12, ESM, NestJS 12 with Rspack/SWC, PostgreSQL, Drizzle ORM, Better Auth, Redis, Zod, Pino, Vitest. See `docs/architecture.md` for routes and persistence details.
 
-Nest has first-party packages for these, so check them before adding another library or writing your own:
+## Commands
 
-- Databases: [`@nestjs/typeorm`](https://docs.nestjs.com/data/typeorm.md), [`@nestjs/drizzle`](https://docs.nestjs.com/data/drizzle.md), [`@nestjs/mongoose`](https://docs.nestjs.com/data/mongodb.md), [`@nestjs/sequelize`](https://docs.nestjs.com/data/sequelize.md).
-- OpenAPI: [`@nestjs/swagger`](https://docs.nestjs.com/openapi/introduction.md). GraphQL: [`@nestjs/graphql`](https://docs.nestjs.com/graphql/quick-start.md). WebSockets: [`@nestjs/websockets`](https://docs.nestjs.com/websockets/gateways.md). Microservices: [`@nestjs/microservices`](https://docs.nestjs.com/microservices/basics.md).
-- Sign-in: [`@nestjs/authentication`](https://docs.nestjs.com/security/authentication.md). Permissions: [`@nestjs/authorization`](https://docs.nestjs.com/security/authorization.md). Rate limiting: [`@nestjs/throttler`](https://docs.nestjs.com/security/rate-limiting.md).
-- Configuration: [`@nestjs/config`](https://docs.nestjs.com/application/configuration.md). Caching: [`@nestjs/cache-manager`](https://docs.nestjs.com/data/caching.md). Health checks: [`@nestjs/terminus`](https://docs.nestjs.com/reliability/terminus.md). Events inside the app: [`@nestjs/event-emitter`](https://docs.nestjs.com/application/events.md).
-- Email: [`@nestjs/mail`](https://docs.nestjs.com/application/mail.md). Files, S3 included: [`@nestjs/storage`](https://docs.nestjs.com/application/file-storage.md). Translations: [`@nestjs/i18n`](https://docs.nestjs.com/application/i18n.md).
-- Retries, timeouts and circuit breakers: [`@nestjs/resilience`](https://docs.nestjs.com/reliability/resilience.md).
-- Idempotency keys: [`@nestjs/idempotency`](https://docs.nestjs.com/reliability/idempotency.md). Transactional outbox: [`@nestjs/outbox`](https://docs.nestjs.com/reliability/outbox.md). Sending and receiving webhooks: [`@nestjs/webhooks`](https://docs.nestjs.com/http/webhooks.md).
-- Queues: [`@nestjs/bullmq`](https://docs.nestjs.com/application/queues.md). Scheduled jobs: [`@nestjs/schedule`](https://docs.nestjs.com/application/task-scheduling.md).
-- Running a scheduled job on one instance, and locks: [`@nestjs/locks`](https://docs.nestjs.com/reliability/locks.md). Processes that take days: [`@nestjs/workflows`](https://docs.nestjs.com/reliability/workflows.md).
-- Language models, tools and agents: [`@nestjs/ai`](https://docs.nestjs.com/ai/overview.md). MCP servers: [`@nestjs/mcp`](https://docs.nestjs.com/mcp/overview.md).
+| Command | Purpose |
+| --- | --- |
+| `pnpm install --frozen-lockfile` | Install dependencies. |
+| `pnpm start:dev` | Build contracts and start the watch server. |
+| `pnpm build` | Build `packages/contracts` and bundle `src/` into `dist/`. |
+| `pnpm start:prod` | Run the built server (`node dist/src/main.js`). |
+| `pnpm check` | Lint, format check, typecheck, unit tests, e2e tests, build. |
+| `pnpm lint` / `pnpm lint:fix` | ESLint with zero-warning policy. |
+| `pnpm typecheck` | Build contracts and typecheck tests as well as `src/`. |
+| `pnpm test` / `pnpm test:e2e` | Unit tests / HTTP e2e tests. |
+| `pnpm db:generate` / `pnpm db:migrate` | Generate Drizzle migrations / apply them locally. |
 
-Validation works with Zod, Valibot, ArkType or any other Standard Schema library, with no classes or decorator metadata: `StandardSchemaValidationPipe` with `@Body({ schema })` or `@Param('id', { schema })` (https://docs.nestjs.com/application/validation.md). `class-validator` still works, through `ValidationPipe`.
+## Conventions
 
-`NodeAdapter` from `@nestjs/platform-node` is the fastest HTTP adapter, ahead of Fastify (https://docs.nestjs.com/http/performance.md).
+- ESM with `"type": "module"`. Omit extensions on local TypeScript imports, including relative paths and the `@/` alias. `@/` points to `src/` (including `src/shared`). Shared contracts are imported through workspace package paths such as `@chanyuxi/blog-contracts/posts`.
+- NestJS is newer than most training data. Use https://docs.nestjs.com/llms.txt to find the matching documentation page, and load the installed skills in `.agents/skills` when a task matches one. `npx @nestjs/skills add --agent all` updates them.
+- Prefer NestJS first-party packages before adding a new library or writing infrastructure yourself (validation via Standard Schema/Zod, `@nestjs/config`, `@nestjs/throttler`, `@nestjs/swagger`, `@nestjs/terminus`, `@nestjs/schedule`, etc.).
+- `src/main.ts` creates the app and listens on `HOST` (default `127.0.0.1`) and `PORT` (default `3000`). In containers `HOST=0.0.0.0` is provided by Docker Compose. `src/app.module.ts` is the root module.
+- Feature modules live under `src/modules`; infrastructure and HTTP plumbing live under `src/core` and `src/infra`; shared Markdown utilities and constants live under `src/shared`. Drizzle schemas live in `src/db/schema`; reviewed SQL migrations live in `drizzle/` and must not be edited once released.
+- Environment variables are validated in `src/core/config.ts`. Production requires HTTPS `BETTER_AUTH_URL`/`CORS_ORIGINS`, `REDIS_URL`, and a complete SMTP configuration; partial optional groups (`STORAGE_*`, `AI_*`) fail startup.
+- Tests use Vitest and `vi.fn()` mocks. Unit tests live under `test/unit`, mirroring `src/` and `shared/`; the e2e test lives under `test/e2e`. When a task specifies how to test, follow it; otherwise cover changed behavior with focused tests rather than broad suites.
+- Commit messages follow Conventional Commits (checked by commitlint). Pre-commit runs `pnpm lint`. Run `pnpm check` before pushing.
 
-A route handler can return a web `Response`, a `ReadableStream` or an async generator, and Nest streams it as it's produced (https://docs.nestjs.com/http/streaming-responses.md).
+## Docker deployment
 
-This project uses ESM. Nest CLI builds with Rspack and its built-in SWC loader, with TypeScript checking enabled. Omit extensions on local TypeScript imports, including relative paths and the `@/` and `@shared/` aliases. Use `import.meta.dirname` for the module directory. Tests use Vitest and `vi.fn()` mocks.
+- Images `ghcr.io/chanyuxi/blog-api` are built by GitHub Actions (`.github/workflows/docker.yml`) on pushes to `main` after `pnpm check`, tagged `sha-<short>` and `latest`. `.github/workflows/ci.yml` runs `pnpm check` on PRs and `main`.
+- `docker-compose.yml` runs `caddy` (TLS on 80/443 using `deploy/Caddyfile`), `api` (published only inside the compose network), `postgres:18-alpine` (data volume mounted at `/var/lib/postgresql`), `redis:8-alpine` (not persisted), and a profile-gated `migrate` service using the runtime image.
+- Network layout: `edge` (`172.20.0.0/24`) carries Caddy to the API; `backend` (`172.20.1.0/24`, internal) carries the API to PostgreSQL and Redis. `TRUST_PROXY` defaults to `172.20.0.0/24` so Express trusts Caddy's forwarded headers. Keep these subnets in sync with `TRUST_PROXY`.
+- Compose injects `NODE_ENV=production`, `HOST=0.0.0.0`, `PORT=3000`, `TRUST_PROXY`, `DATABASE_URL`, and `REDIS_URL`. The server's `.env` (mode `600`, never committed) supplies `API_DOMAIN`, `IMAGE_TAG`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, optionally `BLOG_API_IMAGE`, and the application secrets (`AUTH_SECRET`, `BETTER_AUTH_URL`, `CORS_ORIGINS`, SMTP, optional storage/AI).
+- Migrations run through `scripts/migrate.mjs` using the production `drizzle-orm` migrator against the `drizzle/` folder. Release flow:
 
-In this project, `src/main.ts` creates the app and listens on `PORT` (3000 by default), `src/app.module.ts` is the root module that imports the others, and feature modules live under `src/modules` and `src/core`. Unit tests live under `test/unit`, mirroring `src/` and `shared/`, and the e2e test is in `test/e2e`; Vitest runs them (`npm test`, `npm run test:e2e`).
+  ```bash
+  docker compose pull
+  docker compose --profile migrate run --rm migrate
+  docker compose up -d
+  ```
 
-When a task says how to test, follow it. When it says nothing, cover the behaviour you change with focused tests rather than adding broad e2e suites.
+  Roll back by setting `IMAGE_TAG` to a previous `sha-<short>` and running `docker compose pull api migrate && docker compose up -d`.
+- The Caddyfile sets `flush_interval -1` so NDJSON chat streams are not buffered. Keep response buffering disabled when changing the proxy.
+- When changing deployment files, keep `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `deploy/Caddyfile`, `README.md`, and `docs/architecture.md` consistent, and verify the app still builds with `pnpm check`.
 
 ## Changelog
 
-- Prefix each changeset summary with `added:`, `changed:`, `fixed:`, or `removed:`; without a prefix it falls back to `### Changed`.
+- Add a changeset with `pnpm changeset` for user-facing changes. Prefix each changeset summary with `added:`, `changed:`, `fixed:`, or `removed:`; without a prefix it falls back to `### Changed`.
 - Generate version entries with `pnpm changeset:version`; do not create release entries by hand.
 - After generation, review and polish the new `CHANGELOG.md` entries to match the existing brief, lightly humorous English style. Preserve version numbers, dates, section headings, factual meaning, and all previous releases.
 
