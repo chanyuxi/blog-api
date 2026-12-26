@@ -60,9 +60,9 @@ Compiled Markdown content is cached as HAST JSON and embeds Tailwind utility cla
 
 ## API contracts
 
-The API consumes `@chanyuxi/blog-contracts` through `workspace:*`. Edit public schemas, field limits, error codes and serialized Markdown node types in `packages/contracts/src`. Keep server policies, persistence and Markdown compilation in the API. The frontend still maintains its own contracts.
+The API consumes `@chanyuxi/blog-contracts` through `workspace:*`, while the separate frontend consumes the published npm package. Edit public schemas, field limits, error codes and serialized Markdown node types in `packages/contracts/src`. Keep server policies, persistence and Markdown compilation in the API.
 
-`pnpm build:contracts` builds the private package. The API build, development server, tests, type check and schema tools run it before loading contracts. Restart watch sessions after editing contracts. Deploy `packages/contracts/package.json` and `packages/contracts/dist` with the workspace dependencies and API output.
+`pnpm changeset` can version the private API package and the published contracts package independently. `pnpm changeset:version` updates both changelogs, and `pnpm changeset publish` publishes only `@chanyuxi/blog-contracts`. `pnpm build:contracts` builds the workspace package; the API build, development server, tests, type check and schema tools run it before loading contracts. Restart watch sessions after editing contracts. Deploy `packages/contracts/package.json` and `packages/contracts/dist` with the workspace dependencies and API output.
 
 In production, set `NODE_ENV=production`, configure HTTPS origins, Redis and SMTP, and deploy with the Docker Compose stack (`docker-compose.yml` and `deploy/Caddyfile`). The controller listens on `HOST`, defaulting to loopback for local development and set to `0.0.0.0` in the container. Back up the database, test restores and apply migrations once per release. Keep secrets outside the repository.
 

@@ -5,8 +5,29 @@ import { promisify } from 'node:util'
 
 const execFileAsync = promisify(execFile)
 
-const changelogUrl = new URL('../CHANGELOG.md', import.meta.url)
 const projectRoot = fileURLToPath(new URL('..', import.meta.url))
+
+type ChangelogTarget = {
+  file: URL
+  label: string
+  messages: (version: string) => string[]
+  tags: (version: string) => string[]
+}
+
+const changelogTargets: ChangelogTarget[] = [
+  {
+    file: new URL('../CHANGELOG.md', import.meta.url),
+    label: 'CHANGELOG.md',
+    messages: version => [`release v${version}`],
+    tags: version => [`v${version}`],
+  },
+  {
+    file: new URL('../packages/contracts/CHANGELOG.md', import.meta.url),
+    label: 'packages/contracts/CHANGELOG.md',
+    messages: version => [`@chanyuxi/blog-contracts@${version}`],
+    tags: version => [`@chanyuxi/blog-contracts@${version}`],
+  },
+]
 
 /**
  * Section order used for every release, following Keep a Changelog.
@@ -29,33 +50,6 @@ const changesetsHeadingPattern = /^### (?:Major|Minor|Patch) Changes\s*$/
 
 const versionHeadingPattern = /^## (v?\d+\.\d+\.\d+(?:-[\w.-]+)?)(?:\s+-\s+(\d{4}-\d{2}-\d{2}))?\s*$/
 
-/**
- * Resolve the commit date for a release so the heading date reflects the real
- * release instead of whenever this script happens to run.
- */
-async function toReleaseDate(version: string, fallback: string): Promise<string> {
-  try {
-    const { stdout } = await execFileAsync(
-      'git',
-      ['log', '-1', '--format=%cs', '--grep', `release v${version.replace(/^v/, '')}`],
-      { cwd: projectRoot },
-    )
-
-    const date = stdout.trim()
-
-    return date || fallback
-  }
-  catch {
-    return fallback
-  }
-}
-
-const changelog = await readFile(changelogUrl, 'utf8')
-// Work on LF-normalized text and restore the file's own line endings on write,
-// so committing from a CRLF checkout keeps the diff limited to real changes.
-const eol = changelog.includes('\r\n') ? '\r\n' : '\n'
-const normalizedChangelog = changelog.replaceAll('\r\n', '\n')
-const lines = normalizedChangelog.split('\n')
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date())
 
 type Release = {
@@ -63,32 +57,6 @@ type Release = {
   date: string | undefined
   heading: string
   version: string
-}
-
-const releases: Release[] = []
-const preamble: string[] = []
-let current: Release | undefined
-
-for (const line of lines) {
-  const heading = versionHeadingPattern.exec(line)
-
-  if (heading) {
-    current = {
-      body: [],
-      date: heading[2],
-      heading: line,
-      version: heading[1]!,
-    }
-    releases.push(current)
-    continue
-  }
-
-  if (current) {
-    current.body.push(line)
-  }
-  else {
-    preamble.push(line)
-  }
 }
 
 /**
@@ -152,38 +120,122 @@ function renderBody(body: string[]): string[] {
   return rendered
 }
 
-const updated = await Promise.all(releases.map(async (release) => {
-  const date = release.date ?? await toReleaseDate(release.version, today)
-  const heading = `## ${release.version} - ${date}`
-  const body = renderBody(release.body)
+async function toGitDate(args: string[]): Promise<string> {
+  try {
+    const { stdout } = await execFileAsync('git', args, { cwd: projectRoot })
 
-  // Trim trailing blank lines so releases stay separated by a single blank line.
-  while (body.length > 0 && body[body.length - 1] === '') {
-    body.pop()
+    return stdout.trim()
   }
-
-  return {
-    body,
-    heading,
-    version: release.version,
+  catch {
+    return ''
   }
-}))
-
-const blocks = updated.map(({ body, heading }) => [
-  heading,
-  '',
-  ...body,
-])
-
-const datedChangelog = [
-  ...preamble,
-  ...blocks.flatMap((block, index) => (index > 0 ? ['', ...block] : block)),
-].join('\n').replace(/\n{3,}/g, '\n\n').replace(/\n*$/, '\n')
-
-if (datedChangelog !== normalizedChangelog) {
-  await writeFile(changelogUrl, datedChangelog.replaceAll('\n', eol))
-  console.log('Updated CHANGELOG.md headings and grouped release entries.')
 }
-else {
-  console.log('CHANGELOG.md already matches the generated format.')
+
+/**
+ * Resolve the commit date for a release so the heading date reflects the real
+ * release instead of whenever this script happens to run. Published packages
+ * use changesets package tags, while the private root package uses release
+ * commits and `v<version>` tags.
+ */
+async function toReleaseDate(version: string, fallback: string, target: ChangelogTarget): Promise<string> {
+  for (const tag of target.tags(version)) {
+    const date = await toGitDate(['log', '-1', '--format=%cs', tag])
+
+    if (date) {
+      return date
+    }
+  }
+
+  for (const message of target.messages(version)) {
+    const date = await toGitDate(['log', '-1', '--format=%cs', '--grep', message])
+
+    if (date) {
+      return date
+    }
+  }
+
+  return fallback
+}
+
+async function updateChangelog(target: ChangelogTarget): Promise<void> {
+  let changelog: string
+
+  try {
+    changelog = await readFile(target.file, 'utf8')
+  }
+  catch {
+    return
+  }
+
+  // Work on LF-normalized text and restore the file's own line endings on write,
+  // so committing from a CRLF checkout keeps the diff limited to real changes.
+  const eol = changelog.includes('\r\n') ? '\r\n' : '\n'
+  const normalizedChangelog = changelog.replaceAll('\r\n', '\n')
+  const lines = normalizedChangelog.split('\n')
+
+  const releases: Release[] = []
+  const preamble: string[] = []
+  let current: Release | undefined
+
+  for (const line of lines) {
+    const heading = versionHeadingPattern.exec(line)
+
+    if (heading) {
+      current = {
+        body: [],
+        date: heading[2],
+        heading: line,
+        version: heading[1]!,
+      }
+      releases.push(current)
+      continue
+    }
+
+    if (current) {
+      current.body.push(line)
+    }
+    else {
+      preamble.push(line)
+    }
+  }
+
+  const updated = await Promise.all(releases.map(async (release) => {
+    const date = release.date ?? await toReleaseDate(release.version, today, target)
+    const heading = `## ${release.version} - ${date}`
+    const body = renderBody(release.body)
+
+    // Trim trailing blank lines so releases stay separated by a single blank line.
+    while (body.length > 0 && body[body.length - 1] === '') {
+      body.pop()
+    }
+
+    return {
+      body,
+      heading,
+      version: release.version,
+    }
+  }))
+
+  const blocks = updated.map(({ body, heading }) => [
+    heading,
+    '',
+    ...body,
+  ])
+
+  const datedChangelog = [
+    ...preamble,
+    ...blocks.flatMap((block, index) => (index > 0 ? ['', ...block] : block)),
+  ].join('\n').replace(/\n{3,}/g, '\n\n').replace(/\n*$/, '\n')
+
+  if (datedChangelog !== normalizedChangelog) {
+    await writeFile(target.file, datedChangelog.replaceAll('\n', eol))
+    console.log(`Updated ${target.label} headings and grouped release entries.`)
+  }
+  else {
+    console.log(`${target.label} already matches the generated format.`)
+  }
+}
+
+for (const target of changelogTargets) {
+  await updateChangelog(target)
 }

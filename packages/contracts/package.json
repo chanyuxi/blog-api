@@ -2,10 +2,18 @@
   "name": "@chanyuxi/blog-contracts",
   "type": "module",
   "version": "0.1.0",
-  "private": true,
   "description": "Public API schemas and types for the Chanyuxi blog",
+  "author": "chanyuxi",
   "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chanyuxi/blog-api.git",
+    "directory": "packages/contracts"
+  },
   "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
     "./api": {
       "types": "./dist/api.d.ts",
@@ -41,6 +49,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "prepack": "pnpm run build",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {

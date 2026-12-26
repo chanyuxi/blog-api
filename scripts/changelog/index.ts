@@ -28,8 +28,9 @@ const sectionTitle: Record<SectionKind, string> = {
 const prefixPattern = new RegExp(`^(?:${sectionHeadings.join('|')})\\s*:\\s*`, 'i')
 
 /**
- * Internal dependency bumps carry no user-facing prose, and this project ships
- * as a single package, so there is nothing to report.
+ * Internal dependency bumps carry no user-facing prose, and contract changes
+ * are already reported in the contracts package changelog, so there is nothing
+ * to duplicate here.
  */
 export function getDependencyReleaseLine(): string {
   return ''
