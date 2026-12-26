@@ -1,0 +1,9 @@
+{$API_DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size 4MB
+	}
+	reverse_proxy api:3000 {
+		flush_interval -1
+	}
+}

@@ -1,0 +1,16 @@
+minimumReleaseAgeExcludePrune: true
+
+trustPolicy: no-downgrade
+
+shellEmulator: true
+
+packages:
+  - 'packages/*'
+
+# Keep the CLI and the project on the same DevKit and file watcher.
+overrides:
+  '@nestjs/cli@12.1.0>@nestjs/schematics': ~12.0.17
+
+allowBuilds:
+  '@scarf/scarf': false
+  esbuild: true
