@@ -13,6 +13,7 @@ RUN pnpm install --frozen-lockfile
 FROM deps AS build
 COPY tsconfig.json tsconfig.build.json nest-cli.json ./
 COPY packages/contracts packages/contracts
+COPY drizzle drizzle
 COPY src src
 RUN pnpm build
 
