@@ -4,5 +4,9 @@ coverage/
 .env
 .env.*
 !.env.example
+release.env
+release.previous.env
+release.*.tmp
+.release.lock
 *.tsbuildinfo
 *.log

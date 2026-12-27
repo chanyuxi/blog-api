@@ -1,9 +1,18 @@
-{$API_DOMAIN} {
+# Temporary single-origin setup while the domain awaits ICP filing.
+# The IP must serve both the SPA and the API, so /api is routed by path.
+https://110.40.228.75 {
 	encode zstd gzip
-	request_body {
-		max_size 4MB
+
+	handle /api/* {
+		request_body {
+			max_size 4MB
+		}
+		reverse_proxy api:3000 {
+			flush_interval -1
+		}
 	}
-	reverse_proxy api:3000 {
-		flush_interval -1
+
+	handle {
+		reverse_proxy web:8080
 	}
 }

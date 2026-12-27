@@ -25,6 +25,7 @@ export function createAuth(
   const secondaryStorage
     = redis === null ? undefined : createRedisSecondaryStorage(redis)
   const baseUrl = config.getOrThrow<string>('BETTER_AUTH_URL')
+  const secondaryUrl = config.get('BETTER_AUTH_SECONDARY_URL', { infer: true })
   const trustedOrigins = [
     ...new Set([
       ...config.getOrThrow<string[]>('CORS_ORIGINS'),
@@ -42,7 +43,12 @@ export function createAuth(
 
     appName: 'Chanyuxi Blog',
     basePath: '/api/auth',
-    baseURL: baseUrl,
+    baseURL: secondaryUrl
+      ? {
+          allowedHosts: [new URL(baseUrl).host, new URL(secondaryUrl).host],
+          protocol: 'https',
+        }
+      : baseUrl,
     database: drizzleAdapter(db, {
       provider: 'pg',
       schema: authSchema,

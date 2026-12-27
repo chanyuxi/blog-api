@@ -33,19 +33,10 @@ Stack: Node.js 24, pnpm 12, ESM, NestJS 12 with Rspack/SWC, PostgreSQL, Drizzle 
 
 ## Docker deployment
 
-- Images `ghcr.io/chanyuxi/blog-api` are built by GitHub Actions (`.github/workflows/docker.yml`) on pushes to `main` after `pnpm check`, tagged `sha-<short>` and `latest`. `.github/workflows/ci.yml` runs `pnpm check` on PRs and `main`.
-- `docker-compose.yml` runs `caddy` (TLS on 80/443 using `deploy/Caddyfile`), `api` (published only inside the compose network), `postgres:18-alpine` (data volume mounted at `/var/lib/postgresql`), `redis:8-alpine` (not persisted), and a profile-gated `migrate` service using the runtime image.
-- Network layout: `edge` (`172.20.0.0/24`) carries Caddy to the API; `backend` (`172.20.1.0/24`, internal) carries the API to PostgreSQL and Redis. `TRUST_PROXY` defaults to `172.20.0.0/24` so Express trusts Caddy's forwarded headers. Keep these subnets in sync with `TRUST_PROXY`.
-- Compose injects `NODE_ENV=production`, `HOST=0.0.0.0`, `PORT=3000`, `TRUST_PROXY`, `DATABASE_URL`, and `REDIS_URL`. The server's `.env` (mode `600`, never committed) supplies `API_DOMAIN`, `IMAGE_TAG`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, optionally `BLOG_API_IMAGE`, and the application secrets (`AUTH_SECRET`, `BETTER_AUTH_URL`, `CORS_ORIGINS`, SMTP, optional storage/AI).
-- Migrations run through `scripts/migrate.mjs` using the production `drizzle-orm` migrator against the `drizzle/` folder. Release flow:
-
-  ```bash
-  docker compose pull
-  docker compose --profile migrate run --rm migrate
-  docker compose up -d
-  ```
-
-  Roll back by setting `IMAGE_TAG` to a previous `sha-<short>` and running `docker compose pull api migrate && docker compose up -d`.
+- On pushes to `prod`, `.github/workflows/docker.yml` runs `pnpm check`, publishes the Docker Hub image `<namespace>/blog-api:sha-<full SHA>`, and optionally sends its digest to the Debian host over restricted SSH. `.github/workflows/ci.yml` checks PRs and `main`. The frontend repository publishes `blog-web` independently.
+- Only Caddy publishes ports. The internal `frontend` network connects Caddy to Nginx. The `edge` network (`172.20.0.0/24`) connects Caddy to the API. Keep its subnet in sync with `TRUST_PROXY`. The internal `backend` network (`172.20.1.0/24`) hosts PostgreSQL 18 (volume at `/var/lib/postgresql`) and Redis 8 (ephemeral).
+- Keep `/opt/blog/.env` and `release.env` on the server, mode 600. See `deploy/.env.example` and `deploy/release.env.example`. Use `docker compose --env-file .env --env-file release.env`. Never put Docker Hub credentials in application env files.
+- Follow `docs/deployment.md` to bootstrap and recover. `deploy/blog-deploy` serializes updates and runs the profile-gated `migrate` service from the candidate API digest before replacing the API. The server records both healthy versions in `release.env`. The administrator-only `--restore` option skips migrations and requires schema compatibility.
 - The Caddyfile sets `flush_interval -1` so NDJSON chat streams are not buffered. Keep response buffering disabled when changing the proxy.
 - When changing deployment files, keep `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `deploy/Caddyfile`, `README.md`, and `docs/architecture.md` consistent, and verify the app still builds with `pnpm check`.
 

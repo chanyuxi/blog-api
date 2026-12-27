@@ -11,7 +11,10 @@ packages/contracts/dist
 test
 .env
 .env.*
-!.env.example
+*.env
+*.env.*
+release.*.tmp
+.release.lock
 *.log
 *.tsbuildinfo
 drizzle.config.ts

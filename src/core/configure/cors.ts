@@ -14,6 +14,12 @@ export function configureCors(
 export function createAllowedOrigins(
   origins: readonly string[],
   betterAuthUrl: string,
+  secondaryUrl?: string,
 ): ReadonlySet<string> {
-  return new Set([...origins, betterAuthUrl])
+  const allowed = new Set([...origins, betterAuthUrl])
+  if (secondaryUrl) {
+    allowed.add(secondaryUrl)
+  }
+
+  return allowed
 }

@@ -15,20 +15,29 @@ services:
       - "80:80"
       - "443:443"
       - "443:443/udp"
-    environment:
-      API_DOMAIN: ${API_DOMAIN:?Set API_DOMAIN in .env}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
     networks:
       - edge
-    depends_on:
-      api:
-        condition: service_healthy
+      - frontend
+
+  web:
+    image: docker.io/${DOCKERHUB_NAMESPACE:?Set DOCKERHUB_NAMESPACE}/blog-web@${WEB_DIGEST:?Set WEB_DIGEST}
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - frontend
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/index.html"]
+      interval: 15s
+      timeout: 5s
+      start_period: 5s
+      retries: 3
 
   api:
-    image: ${BLOG_API_IMAGE:-ghcr.io/chanyuxi/blog-api}:${IMAGE_TAG:-latest}
+    image: &api-image docker.io/${DOCKERHUB_NAMESPACE:?Set DOCKERHUB_NAMESPACE}/blog-api@${API_DIGEST:?Set API_DIGEST}
     restart: unless-stopped
     logging: *default-logging
     env_file: .env
@@ -59,11 +68,10 @@ services:
       retries: 3
 
   migrate:
-    image: ${BLOG_API_IMAGE:-ghcr.io/chanyuxi/blog-api}:${IMAGE_TAG:-latest}
+    image: *api-image
     profiles:
       - migrate
     restart: "no"
-    env_file: .env
     environment:
       NODE_ENV: production
       DATABASE_URL: postgresql://${POSTGRES_USER:?Set POSTGRES_USER in .env}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-blog}
@@ -106,6 +114,8 @@ services:
       retries: 5
 
 networks:
+  frontend:
+    internal: true
   edge:
     ipam:
       config:

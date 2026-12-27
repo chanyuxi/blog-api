@@ -5,6 +5,7 @@ trustPolicy: no-downgrade
 shellEmulator: true
 
 packages:
+  - '.'
   - 'packages/*'
 
 # Keep the CLI and the project on the same DevKit and file watcher.

@@ -77,7 +77,7 @@ function parseTrustProxy(value: string, ctx: z.RefinementCtx) {
 const origin = z
   .url({ protocol: /^https?$/ })
   .refine(
-    s => URL.parse(s)?.origin === s,
+    s => URL.parse(s)?.origin === s && !s.includes('*'),
     'Use an exact HTTP origin without a trailing slash',
   )
 
@@ -100,6 +100,9 @@ export const envSchema = z
         s => !s.startsWith('replace-') && new Set(s).size >= 8,
         'Supply a randomly generated secret',
       ),
+    BETTER_AUTH_SECONDARY_URL: origin
+      .refine(url => url.startsWith('https://'), 'The second API origin requires HTTPS')
+      .optional(),
     BETTER_AUTH_URL: origin.default('http://localhost:3000'),
     CORS_ORIGINS: z
       .string()
@@ -149,15 +152,21 @@ export const envSchema = z
     }
 
     if (
-      env.NODE_ENV === 'production'
-      && [env.BETTER_AUTH_URL, ...env.CORS_ORIGINS].some(
-        url => !url.startsWith('https://'),
-      )
+      (env.NODE_ENV === 'production' || env.BETTER_AUTH_SECONDARY_URL !== undefined)
+      && !env.BETTER_AUTH_URL.startsWith('https://')
     ) {
       context.addIssue({
         code: 'custom',
-        message: 'Production requires HTTPS origins',
+        message: 'Production and multi-host authentication require HTTPS origins',
         path: ['BETTER_AUTH_URL'],
+      })
+    }
+
+    if (env.NODE_ENV === 'production' && env.CORS_ORIGINS.some(url => !url.startsWith('https://'))) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Production requires HTTPS origins',
+        path: ['CORS_ORIGINS'],
       })
     }
 

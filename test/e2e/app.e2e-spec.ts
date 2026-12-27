@@ -19,6 +19,7 @@ beforeAll(async () => {
   vi.stubEnv('AUTH_SECRET', randomBytes(32).toString('hex'))
   vi.stubEnv('CORS_ORIGINS', 'http://localhost:5173')
   vi.stubEnv('BETTER_AUTH_URL', 'http://localhost:3000')
+  vi.stubEnv('BETTER_AUTH_SECONDARY_URL', undefined)
 
   const { AppModule } = await import('@/app.module')
   const module = await Test.createTestingModule({

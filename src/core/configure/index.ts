@@ -18,6 +18,7 @@ export function configureApp(app: NestExpressApplication) {
   const allowedOrigins = createAllowedOrigins(
     origins,
     config.get('BETTER_AUTH_URL', { infer: true }),
+    config.get('BETTER_AUTH_SECONDARY_URL', { infer: true }),
   )
 
   app.setGlobalPrefix('api')

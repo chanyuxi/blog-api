@@ -47,6 +47,24 @@ describe('blog configuration and contracts', () => {
     expect(result.error?.issues[0]?.path).toEqual(['CORS_ORIGINS', 0])
   })
 
+  it('requires two exact HTTPS origins for multi-host authentication', () => {
+    const dual = {
+      ...local,
+      BETTER_AUTH_SECONDARY_URL: 'https://api.chanyuxi.top',
+      BETTER_AUTH_URL: 'https://api.chanyuxi.space',
+    }
+
+    expect(envSchema.parse(dual)).toMatchObject(dual)
+    for (const override of [
+      { BETTER_AUTH_SECONDARY_URL: 'http://api.chanyuxi.top' },
+      { BETTER_AUTH_SECONDARY_URL: 'https://*.chanyuxi.top' },
+      { BETTER_AUTH_URL: 'http://api.chanyuxi.space' },
+      { BETTER_AUTH_URL: 'https://*.chanyuxi.space' },
+    ]) {
+      expect(envSchema.safeParse({ ...dual, ...override }).success).toBe(false)
+    }
+  })
+
   it('rejects incomplete storage settings', () => {
     expect(
       envSchema.safeParse({ ...local, STORAGE_REGION: 'local' }).success,
