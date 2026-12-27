@@ -3,6 +3,7 @@ import type {
   PostCreateInput,
   PostDetailRecord,
   PostsRepositoryPort,
+  PostSummaryRecord,
 } from '@/modules/posts/posts.repository'
 import type { UserProfilesPort } from '@/modules/user-profiles/user-profiles.service'
 
@@ -33,8 +34,8 @@ function createRepository(
     findExistingSlugs: vi.fn().mockResolvedValue([]),
     getById: vi.fn(),
     getBySlug: vi.fn(),
-    listByAuthor: vi.fn().mockResolvedValue([]),
-    listPublished: vi.fn().mockResolvedValue([]),
+    listByAuthor: vi.fn().mockResolvedValue({ items: [], nextCursor: null }),
+    listPublished: vi.fn().mockResolvedValue({ items: [], nextCursor: null }),
     publish: vi.fn(),
     update: vi.fn(),
     updateCompiled: vi.fn().mockResolvedValue(undefined),
@@ -54,12 +55,14 @@ function makeDetail(
 ): PostDetailRecord {
   return {
     author,
+    commentCount: 0,
     compilerVersion: MARKDOWN_COMPILER_VERSION,
     contentJson: [],
     contentMd: '',
     createdAt,
     description: null,
     id: 'post-1',
+    likeCount: 0,
     publishedAt: null,
     slug: 'hello',
     sourceHash: null,
@@ -88,6 +91,26 @@ function makePost(overrides: Partial<Post> = {}): Post {
     title: 'Hello',
     updatedAt,
     version: 1,
+    ...overrides,
+  }
+}
+
+function makeSummary(
+  overrides: Partial<PostSummaryRecord> = {},
+): PostSummaryRecord {
+  return {
+    author,
+    commentCount: 0,
+    createdAt,
+    description: null,
+    id: '00000000-0000-4000-8000-000000000001',
+    likeCount: 0,
+    publishedAt: createdAt,
+    slug: 'hello',
+    status: 'published',
+    tags: [],
+    title: 'Hello',
+    updatedAt,
     ...overrides,
   }
 }
@@ -429,5 +452,71 @@ describe('post service', () => {
       code: PostErrorCode.NotFound,
       status: 404,
     })
+  })
+
+  it('passes a parsed published cursor and search to the repository', async () => {
+    const repository = createRepository()
+    const summary = makeSummary()
+    const cursor = `${createdAt.toISOString()}_${updatedAt.toISOString()}_${summary.id}`
+
+    vi.mocked(repository.listPublished).mockResolvedValue({
+      items: [summary],
+      nextCursor: 'next-page',
+    })
+
+    const service = createService(repository)
+    const result = await service.listPublished(12, cursor, 'hello')
+
+    expect(repository.listPublished).toHaveBeenCalledWith(
+      12,
+      { createdAt: updatedAt, id: summary.id, publishedAt: createdAt },
+      'hello',
+    )
+    expect(result.items[0]?.id).toBe(summary.id)
+    expect(result.nextCursor).toBe('next-page')
+  })
+
+  it('rejects malformed post cursors before querying', async () => {
+    const repository = createRepository()
+    const service = createService(repository)
+
+    await expect(
+      service.listPublished(20, 'not-a-cursor', ''),
+    ).rejects.toMatchObject({
+      code: PostErrorCode.InvalidRequest,
+      status: 400,
+    })
+    await expect(
+      service.listMine('user-1', 20, 'not-a-cursor'),
+    ).rejects.toMatchObject({
+      code: PostErrorCode.InvalidRequest,
+      status: 400,
+    })
+    expect(repository.listPublished).not.toHaveBeenCalled()
+    expect(repository.listByAuthor).not.toHaveBeenCalled()
+  })
+
+  it('passes a parsed author cursor to the repository', async () => {
+    const repository = createRepository()
+    const summary = makeSummary()
+
+    vi.mocked(repository.listByAuthor).mockResolvedValue({
+      items: [summary],
+      nextCursor: null,
+    })
+
+    const service = createService(repository)
+    const result = await service.listMine(
+      'user-1',
+      5,
+      `${updatedAt.toISOString()}_${summary.id}`,
+    )
+
+    expect(repository.listByAuthor).toHaveBeenCalledWith('user-1', 5, {
+      id: summary.id,
+      updatedAt,
+    })
+    expect(result.items[0]?.id).toBe(summary.id)
+    expect(result.nextCursor).toBeNull()
   })
 })

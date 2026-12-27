@@ -22,13 +22,7 @@ export class PostsController {
   @Public()
   @PublicCache()
   async published(@Query(pagePipe) page: PostListQuery): Promise<PostList> {
-    return {
-      items: await this.posts.listPublished(
-        page.limit,
-        page.offset,
-        page.search,
-      ),
-    }
+    return this.posts.listPublished(page.limit, page.cursor, page.search)
   }
 
   @Get(':slug')

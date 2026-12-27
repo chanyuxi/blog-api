@@ -42,9 +42,11 @@ export const postAuthorSchema = z.object({
 
 export const postSummarySchema = z.object({
   author: postAuthorSchema,
+  commentCount: z.number().int().nonnegative(),
   createdAt: z.string(),
   description: z.string().nullable(),
   id: z.string(),
+  likeCount: z.number().int().nonnegative(),
   publishedAt: z.string().nullable(),
   slug: z.string(),
   status: postStatusSchema,
@@ -63,8 +65,19 @@ export const postEditorSchema = postSummarySchema.extend({
   version: z.number().int(),
 })
 
+export const postListQuerySchema = z.object({
+  cursor: z.string().min(1).max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(POST_PAGE_SIZE),
+  search: z.string().trim().max(MAX_POST_SEARCH_LENGTH).default(''),
+})
+
 export const postListSchema = z.object({
   items: z.array(postSummarySchema),
+  nextCursor: z.string().nullable(),
+})
+
+export const deletePostResponseSchema = z.object({
+  id: z.string(),
 })
 
 export const createPostRequestSchema = z.object({
@@ -97,16 +110,6 @@ export const updatePostRequestSchema = z.object({
 
 export const publishPostRequestSchema = z.object({
   version: z.number().int().positive(),
-})
-
-export const postListQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(50).default(POST_PAGE_SIZE),
-  offset: z.coerce.number().int().min(0).max(10_000).default(0),
-  search: z.string().trim().max(MAX_POST_SEARCH_LENGTH).default(''),
-})
-
-export const deletePostResponseSchema = z.object({
-  id: z.string(),
 })
 
 export type CreatePostRequest = z.infer<typeof createPostRequestSchema>

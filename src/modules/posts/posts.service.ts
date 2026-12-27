@@ -1,7 +1,9 @@
 import type {
+  PostAuthorListCursor,
   PostAuthorRecord,
   PostCreateInput,
   PostEditorRecord,
+  PostPublishedListCursor,
   PostsRepositoryPort,
   PostSummaryRecord,
   PostUpdatePatch,
@@ -12,13 +14,18 @@ import type { UserRole } from '@chanyuxi/blog-contracts/auth'
 import type {
   CreatePostRequest,
   PostEditor,
+  PostList,
   PostSummary,
   UpdatePostRequest,
 } from '@chanyuxi/blog-contracts/posts'
 
 import { createHash, randomUUID } from 'node:crypto'
 
-import { MAX_POST_TAGS, PostErrorCode } from '@chanyuxi/blog-contracts/posts'
+import {
+  MAX_POST_TAGS,
+  PostErrorCode,
+  postIdSchema,
+} from '@chanyuxi/blog-contracts/posts'
 import { Inject, Injectable } from '@nestjs/common'
 
 import { HttpError } from '@/core/http'
@@ -154,16 +161,33 @@ export class PostsService {
     }
   }
 
-  async listMine(userId: string, limit: number, offset: number) {
-    const posts = await this.repository.listByAuthor(userId, limit, offset)
+  async listMine(
+    userId: string,
+    limit: number,
+    cursor?: string,
+  ): Promise<PostList> {
+    const after = cursor === undefined ? undefined : parseAuthorCursor(cursor)
+    const result = await this.repository.listByAuthor(userId, limit, after)
 
-    return posts.map(toSummary)
+    return {
+      items: result.items.map(toSummary),
+      nextCursor: result.nextCursor,
+    }
   }
 
-  async listPublished(limit: number, offset: number, search: string) {
-    const posts = await this.repository.listPublished(limit, offset, search)
+  async listPublished(
+    limit: number,
+    cursor?: string,
+    search: string = '',
+  ): Promise<PostList> {
+    const after
+      = cursor === undefined ? undefined : parsePublishedCursor(cursor)
+    const result = await this.repository.listPublished(limit, after, search)
 
-    return posts.map(toSummary)
+    return {
+      items: result.items.map(toSummary),
+      nextCursor: result.nextCursor,
+    }
   }
 
   async publish(userId: string, id: string, version: number) {
@@ -190,7 +214,9 @@ export class PostsService {
       throw conflict()
     }
 
-    return toSummary(summaryFromPost(published, post.author, post.tags))
+    return toSummary(
+      summaryFromPost(published, post.author, post.tags, post),
+    )
   }
 
   async update(userId: string, id: string, request: UpdatePostRequest) {
@@ -270,7 +296,12 @@ export class PostsService {
     // The author row cannot change through an update, and the render cache is
     // either the freshly compiled patch or the record read before the write.
     return this.toEditor({
-      ...summaryFromPost(updated, post.author, patch.tags ?? post.tags),
+      ...summaryFromPost(
+        updated,
+        post.author,
+        patch.tags ?? post.tags,
+        post,
+      ),
       compilerVersion:
         patch.render?.compilerVersion ?? post.compilerVersion,
       contentMd: updated.contentMd,
@@ -352,6 +383,14 @@ function hashContent(contentMd: string) {
   return createHash('sha256').update(contentMd).digest('hex')
 }
 
+function invalidCursor() {
+  return new HttpError(
+    400,
+    PostErrorCode.InvalidRequest,
+    'The pagination cursor is invalid',
+  )
+}
+
 function isUniqueViolation(error: unknown) {
   // Drizzle wraps driver failures in DrizzleQueryError, so the
   // PostgreSQL code lives somewhere on the cause chain.
@@ -395,17 +434,72 @@ function notFound() {
   return new HttpError(404, PostErrorCode.NotFound, postNotFoundMessage)
 }
 
+function parseAuthorCursor(cursor: string): PostAuthorListCursor {
+  const parts = cursor.split('_')
+
+  if (parts.length !== 2) {
+    throw invalidCursor()
+  }
+
+  const updatedAt = parseCursorDate(parts[0])
+  const id = parts[1]
+
+  if (!updatedAt || id === undefined || !postIdSchema.safeParse(id).success) {
+    throw invalidCursor()
+  }
+
+  return { id, updatedAt }
+}
+
+function parseCursorDate(value: string | undefined) {
+  if (value === undefined) {
+    return undefined
+  }
+
+  const date = new Date(value)
+
+  return Number.isNaN(date.getTime()) || date.toISOString() !== value
+    ? undefined
+    : date
+}
+
+function parsePublishedCursor(cursor: string): PostPublishedListCursor {
+  const parts = cursor.split('_')
+
+  if (parts.length !== 3) {
+    throw invalidCursor()
+  }
+
+  const publishedAt = parseCursorDate(parts[0])
+  const createdAt = parseCursorDate(parts[1])
+  const id = parts[2]
+
+  if (
+    !publishedAt
+    || !createdAt
+    || id === undefined
+    || !postIdSchema.safeParse(id).success
+  ) {
+    throw invalidCursor()
+  }
+
+  return { createdAt, id, publishedAt }
+}
+
 // Reuse the author from the initial read to avoid a second join.
 function summaryFromPost(
   post: Post,
   author: PostAuthorRecord,
   tags: string[],
+  counts: Pick<PostSummaryRecord, 'commentCount' | 'likeCount'>,
 ): PostSummaryRecord {
   return {
     author,
+    commentCount: counts.commentCount,
     createdAt: post.createdAt,
     description: post.description,
     id: post.id,
+    likeCount: counts.likeCount,
     publishedAt: post.publishedAt,
     slug: post.slug,
     status: post.status,
@@ -418,9 +512,11 @@ function summaryFromPost(
 function toSummary(post: PostSummaryRecord): PostSummary {
   return {
     author: post.author,
+    commentCount: post.commentCount,
     createdAt: post.createdAt.toISOString(),
     description: post.description,
     id: post.id,
+    likeCount: post.likeCount,
     publishedAt: post.publishedAt?.toISOString() ?? null,
     slug: post.slug,
     status: post.status,

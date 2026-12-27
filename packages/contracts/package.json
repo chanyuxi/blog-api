@@ -27,6 +27,10 @@
       "types": "./dist/chat.d.ts",
       "default": "./dist/chat.js"
     },
+    "./interactions": {
+      "types": "./dist/interactions.d.ts",
+      "default": "./dist/interactions.js"
+    },
     "./markdown": {
       "types": "./dist/markdown.d.ts",
       "default": "./dist/markdown.js"

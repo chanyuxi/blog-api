@@ -18,6 +18,7 @@ import { AuthModule } from '@/modules/auth/auth.module'
 import { SessionGuard } from '@/modules/auth/auth.session.guard'
 import { ChatModule } from '@/modules/chat/chat.module'
 import { HealthModule } from '@/modules/health/health.module'
+import { InteractionsModule } from '@/modules/interactions/interactions.module'
 import { PostsModule } from '@/modules/posts/posts.module'
 import { SiteStatsModule } from '@/modules/site-stats/site-stats.module'
 import { UserProfilesModule } from '@/modules/user-profiles/user-profiles.module'
@@ -41,6 +42,7 @@ import { UserProfilesModule } from '@/modules/user-profiles/user-profiles.module
 
     AuthModule,
     HealthModule,
+    InteractionsModule,
     PostsModule,
     UserProfilesModule,
     SiteStatsModule,

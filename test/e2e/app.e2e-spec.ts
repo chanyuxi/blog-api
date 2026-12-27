@@ -70,6 +70,41 @@ it('requires a session on author routes', async () => {
     .expect(401)
 })
 
+it('requires a session for likes and comments writes', async () => {
+  const server = app.getHttpServer()
+
+  await request(server).get('/api/posts/hello/like').expect(401)
+  await request(server).put('/api/posts/hello/like').expect(401)
+  await request(server).delete('/api/posts/hello/like').expect(401)
+  await request(server)
+    .post('/api/posts/hello/comments')
+    .send({ body: 'Hello' })
+    .expect(401)
+  await request(server)
+    .delete('/api/posts/hello/comments/00000000-0000-4000-8000-000000000000')
+    .expect(401)
+})
+
+it('validates public interaction queries before querying the database', async () => {
+  const result = await request(app.getHttpServer())
+    .get('/api/posts/hello/comments?limit=999')
+    .expect(400)
+  const { error } = apiErrorResponseSchema.parse(result.body)
+
+  expect(error.code).toBe('COMMENT_INVALID')
+  expect(error.fields).toContainEqual(
+    expect.objectContaining({ path: 'limit' }),
+  )
+
+  const cursorResult = await request(app.getHttpServer())
+    .get('/api/posts/hello/comments?cursor=bad')
+    .expect(400)
+  const cursorError = apiErrorResponseSchema.parse(cursorResult.body)
+
+  expect(cursorError.error.code).toBe('COMMENT_INVALID')
+  expect(cursorError.error.fields).toBeUndefined()
+})
+
 it('rejects untrusted writes', async () => {
   for (const [header, value] of [
     ['Origin', 'https://untrusted.example'],
@@ -103,6 +138,13 @@ it('validates public endpoints before querying the database', async () => {
   )
 
   await request(app.getHttpServer()).get('/api/posts?limit=999').expect(400)
+
+  const postCursorResult = await request(app.getHttpServer())
+    .get('/api/posts?cursor=bad')
+    .expect(400)
+  const postCursorError = apiErrorResponseSchema.parse(postCursorResult.body)
+
+  expect(postCursorError.error.code).toBe('POST_INVALID')
 })
 
 it('rejects malformed and oversized JSON before handling likes', async () => {

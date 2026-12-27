@@ -63,9 +63,7 @@ export class MePostsController {
 
   @Get()
   async mine(@CurrentUser() user: VerifiedUser, @Query(pagePipe) page: PostListQuery): Promise<PostList> {
-    return {
-      items: await this.posts.listMine(user.id, page.limit, page.offset),
-    }
+    return this.posts.listMine(user.id, page.limit, page.cursor)
   }
 
   @HttpCode(200)

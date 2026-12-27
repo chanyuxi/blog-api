@@ -150,8 +150,11 @@ describe('blog configuration and contracts', () => {
 
     expect(pipe.transform({ limit: '8' }, { type: 'query' })).toMatchObject({
       limit: 8,
-      offset: 0,
+      search: '',
     })
+    expect(
+      pipe.transform({ cursor: 'next-page', limit: '8' }, { type: 'query' }),
+    ).toMatchObject({ cursor: 'next-page', limit: 8 })
     expect(() =>
       pipe.transform({ limit: '0' }, { type: 'query' }),
     ).toThrowError(expect.objectContaining({ code: 'POST_INVALID' }))

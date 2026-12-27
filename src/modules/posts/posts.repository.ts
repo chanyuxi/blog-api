@@ -2,6 +2,7 @@ import type { BlogDatabase } from '@/db/index'
 import type { Entry } from '@/db/schema'
 import type { CompiledMarkdownNode } from '@chanyuxi/blog-contracts/markdown'
 import type { PostStatus } from '@chanyuxi/blog-contracts/posts'
+import type { SQL } from 'drizzle-orm'
 
 import { Inject, Injectable } from '@nestjs/common'
 import {
@@ -11,6 +12,7 @@ import {
   ilike,
   inArray,
   isNull,
+  lt,
   ne,
   or,
   sql,
@@ -26,6 +28,11 @@ import {
   tags,
 } from '@/db/schema'
 import { dedupeTagNames } from '@/shared/utils/tags'
+
+export interface PostAuthorListCursor {
+  id: string
+  updatedAt: Date
+}
 
 export interface PostAuthorRecord {
   avatarUrl: null | string
@@ -55,6 +62,17 @@ export interface PostEditorRecord extends PostSummaryRecord {
   version: number
 }
 
+export interface PostListPage {
+  items: PostSummaryRecord[]
+  nextCursor: null | string
+}
+
+export interface PostPublishedListCursor {
+  createdAt: Date
+  id: string
+  publishedAt: Date
+}
+
 export interface PostRenderInput {
   compilerVersion: number
   contentJson: CompiledMarkdownNode[]
@@ -63,9 +81,11 @@ export interface PostRenderInput {
 
 export interface PostSummaryRecord {
   author: PostAuthorRecord
+  commentCount: number
   createdAt: Date
   description: null | string
   id: string
+  likeCount: number
   publishedAt: Date | null
   slug: string
   status: PostStatus
@@ -97,9 +117,19 @@ const summaryColumns = {
   authorDisplayName: profiles.displayName,
   authorId: entries.authorId,
 
+  // Interaction totals are derived independently from their tables so the
+  // entry row and its editor version are never touched by likes or comments.
+  commentCount: sql<number>`(
+    select count(*)::int from app.entry_comments ec
+    where ec.entry_id = ${entries.id} and ec.deleted_at is null
+  )`,
   createdAt: entries.createdAt,
   description: entries.description,
   id: entries.id,
+  likeCount: sql<number>`(
+    select count(*)::int from app.entry_likes el
+    where el.entry_id = ${entries.id}
+  )`,
   publishedAt: entries.publishedAt,
   slug: entries.slug,
   status: entries.status,
@@ -132,14 +162,14 @@ export interface PostsRepositoryPort {
   listByAuthor: (
     authorId: string,
     limit: number,
-    offset: number,
-  ) => Promise<PostSummaryRecord[]>
+    after?: PostAuthorListCursor,
+  ) => Promise<PostListPage>
 
   listPublished: (
     limit: number,
-    offset: number,
+    after: PostPublishedListCursor | undefined,
     search: string,
-  ) => Promise<PostSummaryRecord[]>
+  ) => Promise<PostListPage>
 
   publish: (
     id: string,
@@ -177,9 +207,11 @@ interface SummaryRow {
   authorAvatarUrl: null | string
   authorDisplayName: null | string
   authorId: string
+  commentCount: number
   createdAt: Date
   description: null | string
   id: string
+  likeCount: number
   publishedAt: Date | null
   slug: string
   status: PostStatus
@@ -315,7 +347,21 @@ export class PostsRepository implements PostsRepositoryPort {
     return post ? mapDetail(post) : undefined
   }
 
-  async listByAuthor(authorId: string, limit: number, offset: number) {
+  async listByAuthor(
+    authorId: string,
+    limit: number,
+    after?: PostAuthorListCursor,
+  ) {
+    const cursorCondition: SQL | undefined = after
+      ? or(
+          lt(entries.updatedAt, after.updatedAt),
+          and(
+            eq(entries.updatedAt, after.updatedAt),
+            lt(entries.id, after.id),
+          ),
+        )
+      : undefined
+
     const rows = await this.db
       .select(summaryColumns)
       .from(entries)
@@ -325,16 +371,28 @@ export class PostsRepository implements PostsRepositoryPort {
           eq(entries.kind, 'post'),
           eq(entries.authorId, authorId),
           isNull(entries.deletedAt),
+          cursorCondition,
         ),
       )
       .orderBy(desc(entries.updatedAt), desc(entries.id))
-      .limit(limit)
-      .offset(offset)
+      .limit(limit + 1)
 
-    return rows.map(mapSummary)
+    const hasMore = rows.length > limit
+    const items = (hasMore ? rows.slice(0, limit) : rows).map(mapSummary)
+    const last = items.at(-1)
+
+    return {
+      items,
+      nextCursor:
+        hasMore && last ? encodeAuthorCursor(last.updatedAt, last.id) : null,
+    }
   }
 
-  async listPublished(limit: number, offset: number, search: string) {
+  async listPublished(
+    limit: number,
+    after: PostPublishedListCursor | undefined,
+    search: string,
+  ) {
     const pattern = `%${escapeLike(search)}%`
     const matchesSearch = search
       ? or(
@@ -350,6 +408,22 @@ export class PostsRepository implements PostsRepositoryPort {
         )
       : undefined
 
+    const cursorCondition: SQL | undefined = after
+      ? or(
+          lt(entries.publishedAt, after.publishedAt),
+          and(
+            eq(entries.publishedAt, after.publishedAt),
+            or(
+              lt(entries.createdAt, after.createdAt),
+              and(
+                eq(entries.createdAt, after.createdAt),
+                lt(entries.id, after.id),
+              ),
+            ),
+          ),
+        )
+      : undefined
+
     const rows = await this.db
       .select(summaryColumns)
       .from(entries)
@@ -360,6 +434,7 @@ export class PostsRepository implements PostsRepositoryPort {
           eq(entries.status, 'published'),
           isNull(entries.deletedAt),
           matchesSearch,
+          cursorCondition,
         ),
       )
       .orderBy(
@@ -367,10 +442,19 @@ export class PostsRepository implements PostsRepositoryPort {
         desc(entries.createdAt),
         desc(entries.id),
       )
-      .limit(limit)
-      .offset(offset)
+      .limit(limit + 1)
 
-    return rows.map(mapSummary)
+    const hasMore = rows.length > limit
+    const items = (hasMore ? rows.slice(0, limit) : rows).map(mapSummary)
+    const last = items.at(-1)
+
+    return {
+      items,
+      nextCursor:
+        hasMore && last && last.publishedAt
+          ? encodePublishedCursor(last.publishedAt, last.createdAt, last.id)
+          : null,
+    }
   }
 
   async publish(
@@ -471,6 +555,18 @@ export class PostsRepository implements PostsRepositoryPort {
   }
 }
 
+function encodeAuthorCursor(updatedAt: Date, id: string) {
+  return `${updatedAt.toISOString()}_${id}`
+}
+
+function encodePublishedCursor(
+  publishedAt: Date,
+  createdAt: Date,
+  id: string,
+) {
+  return `${publishedAt.toISOString()}_${createdAt.toISOString()}_${id}`
+}
+
 function escapeLike(value: string) {
   return value.replace(/[\\%_]/g, character => `\\${character}`)
 }
@@ -500,9 +596,11 @@ function mapSummary(row: SummaryRow): PostSummaryRecord {
       id: row.authorId,
     },
 
+    commentCount: Number(row.commentCount),
     createdAt: row.createdAt,
     description: row.description,
     id: row.id,
+    likeCount: Number(row.likeCount),
     publishedAt: row.publishedAt,
     slug: row.slug,
     status: row.status,
