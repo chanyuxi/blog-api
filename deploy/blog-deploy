@@ -38,7 +38,7 @@ fi
 export WEB_DIGEST API_DIGEST
 compose=(docker compose --env-file .env --env-file release.env -f docker-compose.yml)
 "${compose[@]}" --profile migrate config --quiet
-"${compose[@]}" pull "$service"
+docker pull "docker.io/chanyuxi/blog-$service@$digest"
 if [[ $service == api && ${2:-} != --restore ]]; then
   # The API and migration service reference the very same image.
   "${compose[@]}" --profile migrate run --rm --no-deps -T migrate
