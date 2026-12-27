@@ -27,7 +27,7 @@ Stack: Node.js 24, pnpm 12, ESM, NestJS 12 with Rspack/SWC, PostgreSQL, Drizzle 
 - Prefer NestJS first-party packages before adding a new library or writing infrastructure yourself (validation via Standard Schema/Zod, `@nestjs/config`, `@nestjs/throttler`, `@nestjs/swagger`, `@nestjs/terminus`, `@nestjs/schedule`, etc.).
 - `src/main.ts` creates the app and listens on `HOST` (default `127.0.0.1`) and `PORT` (default `3000`). In containers `HOST=0.0.0.0` is provided by Docker Compose. `src/app.module.ts` is the root module.
 - Feature modules live under `src/modules`; infrastructure and HTTP plumbing live under `src/core` and `src/infra`; shared Markdown utilities and constants live under `src/shared`. Drizzle schemas live in `src/db/schema`; reviewed SQL migrations live in `drizzle/` and must not be edited once released.
-- Environment variables are validated in `src/core/config.ts`. Production requires HTTPS `BETTER_AUTH_URL`/`CORS_ORIGINS`, `REDIS_URL`, and a complete SMTP configuration; partial optional groups (`STORAGE_*`, `AI_*`) fail startup.
+- Environment variables are validated in `src/core/config.ts`. Production requires HTTPS `BETTER_AUTH_URL`/`CORS_ORIGINS` and `REDIS_URL`. Partial optional groups (`SMTP_*`, `STORAGE_*`, `AI_*`) fail startup.
 - Tests use Vitest and `vi.fn()` mocks. Unit tests live under `test/unit`, mirroring `src/` and `shared/`; the e2e test lives under `test/e2e`. When a task specifies how to test, follow it; otherwise cover changed behavior with focused tests rather than broad suites.
 - Commit messages follow Conventional Commits (checked by commitlint). Pre-commit runs `pnpm lint`. Run `pnpm check` before pushing.
 

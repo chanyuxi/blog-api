@@ -209,15 +209,6 @@ export const envSchema = z
         path: ['REDIS_URL'],
       })
     }
-
-    if (env.NODE_ENV === 'production' && env.SMTP_HOST === undefined) {
-      context.addIssue({
-        code: 'custom',
-        message:
-          'SMTP settings are required in production for account verification and recovery',
-        path: ['SMTP_HOST'],
-      })
-    }
   })
 
 export type AppConfig = z.infer<typeof envSchema>

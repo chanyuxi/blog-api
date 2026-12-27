@@ -17,6 +17,14 @@ const local = {
   DATABASE_URL: 'postgresql://localhost/blog',
 }
 
+const production = {
+  ...local,
+  BETTER_AUTH_URL: 'https://api.example.com',
+  CORS_ORIGINS: 'https://example.com',
+  NODE_ENV: 'production',
+  REDIS_URL: 'redis://localhost:6379',
+}
+
 describe('blog configuration and contracts', () => {
   it('allows local development without Redis or SMTP', () => {
     expect(envSchema.parse(local)).toMatchObject({
@@ -33,12 +41,36 @@ describe('blog configuration and contracts', () => {
     )
   })
 
-  it('requires TLS origins, shared limits and mail in production', () => {
+  it('requires HTTPS origins and Redis in production', () => {
     const result = envSchema.safeParse({ ...local, NODE_ENV: 'production' })
 
     expect(result.error?.issues.map(i => i.path[0])).toEqual(
-      expect.arrayContaining(['REDIS_URL', 'SMTP_HOST', 'BETTER_AUTH_URL']),
+      expect.arrayContaining(['REDIS_URL', 'CORS_ORIGINS', 'BETTER_AUTH_URL']),
     )
+  })
+
+  it('allows production without SMTP', () => {
+    expect(envSchema.parse(production).SMTP_HOST).toBeUndefined()
+  })
+
+  it('accepts complete SMTP settings in production', () => {
+    const config = envSchema.parse({
+      ...production,
+      SMTP_FROM: 'blog@example.com',
+      SMTP_HOST: 'smtp.example.com',
+      SMTP_PASSWORD: 'test-password',
+      SMTP_PORT: '465',
+      SMTP_SECURE: 'true',
+      SMTP_USER: 'blog@example.com',
+    })
+
+    expect(config).toMatchObject({ SMTP_PORT: 465, SMTP_SECURE: true })
+  })
+
+  it('rejects incomplete SMTP settings in production', () => {
+    const result = envSchema.safeParse({ ...production, SMTP_HOST: 'smtp.example.com' })
+
+    expect(result.error?.issues[0]?.path).toEqual(['SMTP_HOST'])
   })
 
   it('reports invalid origins as configuration issues', () => {
