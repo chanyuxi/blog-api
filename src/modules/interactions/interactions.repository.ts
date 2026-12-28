@@ -14,7 +14,7 @@ import {
 } from 'drizzle-orm'
 
 import { DATABASE } from '@/db/database.module'
-import { entries, entryComments, entryLikes, profiles } from '@/db/schema'
+import { entries, entryComments, entryLikes, profiles } from '@/db/schema/app'
 
 export interface CommentAuthorRecord {
   avatarUrl: null | string

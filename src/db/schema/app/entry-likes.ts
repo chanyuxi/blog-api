@@ -1,12 +1,13 @@
 import { index, primaryKey, timestamp, uuid } from 'drizzle-orm/pg-core'
 
-import { appSchema } from './app'
-import { authUser } from './auth'
+import { authUser } from '../auth'
+
 import { entries } from './entries'
+import { app } from './schema'
 
 // Per-user likes for content rows. Real foreign keys replace the old
 // polymorphic string target, so deletes cascade and integrity is enforced.
-export const entryLikes = appSchema.table(
+export const entryLikes = app.table(
   'entry_likes',
   {
     createdAt: timestamp('created_at', { withTimezone: true })

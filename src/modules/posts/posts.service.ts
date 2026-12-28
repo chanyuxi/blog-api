@@ -1,14 +1,12 @@
 import type {
-  PostAuthorListCursor,
   PostAuthorRecord,
   PostCreateInput,
   PostEditorRecord,
-  PostPublishedListCursor,
   PostsRepositoryPort,
   PostSummaryRecord,
   PostUpdatePatch,
-} from './posts.repository'
-import type { Post } from '@/db/schema'
+} from './posts.types'
+import type { Post } from '@/db/schema/app'
 import type { UserProfilesPort } from '@/modules/user-profiles/user-profiles.service'
 import type { UserRole } from '@chanyuxi/blog-contracts/auth'
 import type {
@@ -21,11 +19,7 @@ import type {
 
 import { createHash, randomUUID } from 'node:crypto'
 
-import {
-  MAX_POST_TAGS,
-  PostErrorCode,
-  postIdSchema,
-} from '@chanyuxi/blog-contracts/posts'
+import { MAX_POST_TAGS, PostErrorCode } from '@chanyuxi/blog-contracts/posts'
 import { Inject, Injectable } from '@nestjs/common'
 
 import { HttpError } from '@/core/http'
@@ -41,6 +35,10 @@ import {
 import { suffixPostSlug, toPostSlug } from '@/shared/utils/post-slug'
 import { dedupeTagNames } from '@/shared/utils/tags'
 
+import {
+  parseAuthorCursor,
+  parsePublishedCursor,
+} from './posts.pagination'
 import { PostsRepository } from './posts.repository'
 
 const EDITOR_ROLES: ReadonlySet<UserRole> = new Set(['admin', 'owner'])
@@ -383,14 +381,6 @@ function hashContent(contentMd: string) {
   return createHash('sha256').update(contentMd).digest('hex')
 }
 
-function invalidCursor() {
-  return new HttpError(
-    400,
-    PostErrorCode.InvalidRequest,
-    'The pagination cursor is invalid',
-  )
-}
-
 function isUniqueViolation(error: unknown) {
   // Drizzle wraps driver failures in DrizzleQueryError, so the
   // PostgreSQL code lives somewhere on the cause chain.
@@ -432,58 +422,6 @@ function normalizeTags(tags: string[] | undefined) {
 
 function notFound() {
   return new HttpError(404, PostErrorCode.NotFound, postNotFoundMessage)
-}
-
-function parseAuthorCursor(cursor: string): PostAuthorListCursor {
-  const parts = cursor.split('_')
-
-  if (parts.length !== 2) {
-    throw invalidCursor()
-  }
-
-  const updatedAt = parseCursorDate(parts[0])
-  const id = parts[1]
-
-  if (!updatedAt || id === undefined || !postIdSchema.safeParse(id).success) {
-    throw invalidCursor()
-  }
-
-  return { id, updatedAt }
-}
-
-function parseCursorDate(value: string | undefined) {
-  if (value === undefined) {
-    return undefined
-  }
-
-  const date = new Date(value)
-
-  return Number.isNaN(date.getTime()) || date.toISOString() !== value
-    ? undefined
-    : date
-}
-
-function parsePublishedCursor(cursor: string): PostPublishedListCursor {
-  const parts = cursor.split('_')
-
-  if (parts.length !== 3) {
-    throw invalidCursor()
-  }
-
-  const publishedAt = parseCursorDate(parts[0])
-  const createdAt = parseCursorDate(parts[1])
-  const id = parts[2]
-
-  if (
-    !publishedAt
-    || !createdAt
-    || id === undefined
-    || !postIdSchema.safeParse(id).success
-  ) {
-    throw invalidCursor()
-  }
-
-  return { createdAt, id, publishedAt }
 }
 
 // Reuse the author from the initial read to avoid a second join.

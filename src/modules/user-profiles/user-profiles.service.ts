@@ -1,6 +1,6 @@
 import type { UserProfilesRepositoryPort } from './user-profiles.repository'
 import type { PublicStorage } from '@/core/storage'
-import type { UserProfile } from '@/db/schema'
+import type { UserProfile } from '@/db/schema/app'
 import type { UserRole } from '@chanyuxi/blog-contracts/auth'
 import type {
   MeProfile,

@@ -9,7 +9,7 @@ import {
   SITE_COUNTER_NAMES,
   siteCounters,
   siteMetricsDaily,
-} from '@/db/schema'
+} from '@/db/schema/app'
 
 export interface DailyMetricRecord {
   amount: number

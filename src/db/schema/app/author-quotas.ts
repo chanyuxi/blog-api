@@ -1,12 +1,13 @@
 import { sql } from 'drizzle-orm'
 import { check, integer, timestamp, uuid } from 'drizzle-orm/pg-core'
 
-import { appSchema } from './app'
-import { authUser } from './auth'
+import { authUser } from '../auth'
+
+import { app } from './schema'
 
 // Per-author entry quota counters. Locking this single row avoids counting all
 // entries and avoids locking the profile row during content writes.
-export const authorQuotas = appSchema.table(
+export const authorQuotas = app.table(
   'author_quotas',
   {
     entryCount: integer('entry_count').default(0).notNull(),

@@ -1,11 +1,11 @@
 import { sql } from 'drizzle-orm'
 import { bigint, check, date, text, timestamp } from 'drizzle-orm/pg-core'
 
-import { appSchema } from './app'
+import { app } from './schema'
 
 // Durable daily rollups for best-effort anonymous counters. High-frequency
 // increments are buffered in Redis and flushed into these rows.
-export const siteMetricsDaily = appSchema.table(
+export const siteMetricsDaily = app.table(
   'site_metrics_daily',
   {
     day: date('day').primaryKey(),
@@ -37,7 +37,7 @@ export type SiteCounterName
 
 // Read-mostly aggregate counters maintained by database triggers on the
 // owning tables, so public stats never scan `entries` or `auth.user`.
-export const siteCounters = appSchema.table(
+export const siteCounters = app.table(
   'site_counters',
   {
     name: text('name').primaryKey(),

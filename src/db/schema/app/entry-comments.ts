@@ -10,14 +10,15 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core'
 
-import { appSchema } from './app'
-import { authUser } from './auth'
+import { authUser } from '../auth'
+
 import { entries } from './entries'
+import { app } from './schema'
 
 // One-level discussion threads under content rows. Replies always reference a
 // top-level comment through `parent_id`; deleting a comment cascades a soft
 // delete to its replies so visible threads stay consistent.
-export const entryComments = appSchema.table(
+export const entryComments = app.table(
   'entry_comments',
   {
     authorId: uuid('author_id')

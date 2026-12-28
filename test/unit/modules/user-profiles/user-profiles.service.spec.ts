@@ -1,5 +1,5 @@
 import type { PublicStorage } from '@/core/storage'
-import type { UserProfile } from '@/db/schema'
+import type { UserProfile } from '@/db/schema/app'
 import type { UserProfilesRepositoryPort } from '@/modules/user-profiles/user-profiles.repository'
 
 import { Buffer } from 'node:buffer'

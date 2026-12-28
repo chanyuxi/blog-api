@@ -10,12 +10,12 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core'
 
-import { appSchema } from './app'
 import { entries } from './entries'
+import { app } from './schema'
 
 // A rebuildable cache of compiled Markdown. Keeping it out of `entries` keeps
 // content rows small and makes invalidation an explicit concern.
-export const entryRenders = appSchema.table(
+export const entryRenders = app.table(
   'entry_renders',
   {
     compilerVersion: integer('compiler_version').notNull(),

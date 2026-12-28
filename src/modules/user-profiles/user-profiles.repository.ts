@@ -1,12 +1,12 @@
 import type { BlogDatabase } from '@/db/index'
-import type { UserProfile } from '@/db/schema'
+import type { UserProfile } from '@/db/schema/app'
 import type { UserRole } from '@chanyuxi/blog-contracts/auth'
 
 import { Inject, Injectable } from '@nestjs/common'
 import { eq, sql } from 'drizzle-orm'
 
 import { DATABASE } from '@/db/database.module'
-import { profiles } from '@/db/schema'
+import { profiles } from '@/db/schema/app'
 import { normalizeDisplayName } from '@/shared/utils/display-name'
 
 export interface UserProfilePatch {

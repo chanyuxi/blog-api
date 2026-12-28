@@ -12,14 +12,15 @@ import {
 
 import { DEFAULT_USER_ROLE } from '@/shared/constants/user-roles'
 
-import { appSchema } from './app'
-import { authUser } from './auth'
+import { authUser } from '../auth'
+
+import { app } from './schema'
 
 // Roles are stored app-side, never inside client-controlled metadata (which users
 // can edit), and joined by user id when authorizing requests.
-export const userRole = appSchema.enum('user_role', USER_ROLES)
+export const userRole = app.enum('user_role', USER_ROLES)
 
-export const profiles = appSchema.table(
+export const profiles = app.table(
   'profiles',
   {
     avatarUrl: text('avatar_url'),
@@ -29,11 +30,11 @@ export const profiles = appSchema.table(
       .notNull(),
     displayName: text('display_name'),
 
-    // The profile setup completion time replaces a boolean flag so the gate is
     // explicit and can also be used for reporting.
     profileCompletedAt: timestamp('profile_completed_at', {
       withTimezone: true,
     }),
+    // The profile setup completion time replaces a boolean flag so the gate is
     role: userRole('role').default(DEFAULT_USER_ROLE).notNull(),
 
     updatedAt: timestamp('updated_at', { withTimezone: true })

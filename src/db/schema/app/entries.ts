@@ -12,13 +12,14 @@ import {
 
 import { DEFAULT_ENTRY_KIND, ENTRY_KINDS } from '@/shared/constants/entries'
 
-import { appSchema } from './app'
-import { authUser } from './auth'
+import { authUser } from '../auth'
 
-export const entryKind = appSchema.enum('entry_kind', ENTRY_KINDS)
-export const entryStatus = appSchema.enum('entry_status', POST_STATUSES)
+import { app } from './schema'
 
-export const entries = appSchema.table(
+export const entryKind = app.enum('entry_kind', ENTRY_KINDS)
+export const entryStatus = app.enum('entry_status', POST_STATUSES)
+
+export const entries = app.table(
   'entries',
   {
     // Content rows are owned by auth identities directly; profiles are optional

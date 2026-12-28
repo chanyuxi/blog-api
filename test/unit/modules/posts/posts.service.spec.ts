@@ -1,10 +1,10 @@
-import type { Post } from '@/db/schema'
+import type { Post } from '@/db/schema/app'
 import type {
   PostCreateInput,
   PostDetailRecord,
   PostsRepositoryPort,
   PostSummaryRecord,
-} from '@/modules/posts/posts.repository'
+} from '@/modules/posts/posts.types'
 import type { UserProfilesPort } from '@/modules/user-profiles/user-profiles.service'
 
 import { PostErrorCode } from '@chanyuxi/blog-contracts/posts'

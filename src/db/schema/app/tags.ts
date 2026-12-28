@@ -11,10 +11,10 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core'
 
-import { appSchema } from './app'
 import { entries } from './entries'
+import { app } from './schema'
 
-export const tags = appSchema.table(
+export const tags = app.table(
   'tags',
   {
     createdAt: timestamp('created_at', { withTimezone: true })
@@ -41,7 +41,7 @@ export const tags = appSchema.table(
   ],
 )
 
-export const entryTags = appSchema.table(
+export const entryTags = app.table(
   'entry_tags',
   {
     entryId: uuid('entry_id')

@@ -8,6 +8,7 @@ import { createDatabase } from './index'
 
 export type { BlogDatabase } from './index'
 
+// TODO: 整个项目中此类标识没有统一的前缀或者后缀，使用者不知道导入的是普通的常量还是 Provider Name
 export const DATABASE = Symbol('DATABASE')
 export const DATABASE_POOL = Symbol('DATABASE_POOL')
 
