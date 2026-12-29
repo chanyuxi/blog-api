@@ -35,6 +35,10 @@
       "types": "./dist/markdown.d.ts",
       "default": "./dist/markdown.js"
     },
+    "./pagination": {
+      "types": "./dist/pagination.d.ts",
+      "default": "./dist/pagination.js"
+    },
     "./posts": {
       "types": "./dist/posts.d.ts",
       "default": "./dist/posts.js"

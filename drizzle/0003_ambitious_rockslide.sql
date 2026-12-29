@@ -1,0 +1,1 @@
+DROP TABLE "app"."author_quotas" CASCADE;

@@ -6,7 +6,6 @@ import {
   integer,
   text,
   timestamp,
-  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
 
@@ -22,8 +21,7 @@ export const entryStatus = app.enum('entry_status', POST_STATUSES)
 export const entries = app.table(
   'entries',
   {
-    // Content rows are owned by auth identities directly; profiles are optional
-    // presentation data and must never be required for content to exist.
+    // Content ownership follows the account, independently of profile setup.
     authorId: uuid('author_id')
       .notNull()
       .references(() => authUser.id, { onDelete: 'cascade' }),
@@ -43,7 +41,6 @@ export const entries = app.table(
       onDelete: 'set null',
     }),
     publishedAt: timestamp('published_at', { withTimezone: true }),
-    slug: text('slug').notNull(),
     status: entryStatus('status').default('draft').notNull(),
     title: text('title').notNull(),
 
@@ -53,9 +50,6 @@ export const entries = app.table(
     version: integer('version').default(1).notNull(),
   },
   table => [
-    uniqueIndex('entries_slug_unique')
-      .on(table.slug)
-      .where(sql`${table.deletedAt} is null`),
     index('entries_published_idx')
       .on(
         table.kind,
@@ -79,10 +73,6 @@ export const entries = app.table(
     check(
       'entries_title_not_blank_check',
       sql`char_length(trim(${table.title})) > 0`,
-    ),
-    check(
-      'entries_slug_not_blank_check',
-      sql`char_length(trim(${table.slug})) > 0`,
     ),
     check(
       'entries_published_at_check',

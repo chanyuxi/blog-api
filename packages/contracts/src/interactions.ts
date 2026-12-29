@@ -1,9 +1,15 @@
+import {
+  cursorPageQuerySchema,
+  cursorPageSchema,
+  DEFAULT_PAGE_SIZE,
+  MAX_CURSOR_LENGTH,
+} from '@chanyuxi/blog-contracts/pagination'
 import { postAuthorSchema } from '@chanyuxi/blog-contracts/posts'
 import { z } from 'zod'
 
-export const COMMENT_PAGE_SIZE = 20
+export const COMMENT_PAGE_SIZE = DEFAULT_PAGE_SIZE
 export const MAX_COMMENT_BODY_LENGTH = 2000
-export const MAX_COMMENT_CURSOR_LENGTH = 200
+export const MAX_COMMENT_CURSOR_LENGTH = MAX_CURSOR_LENGTH
 
 export const commentIdSchema = z.string().uuid()
 
@@ -18,10 +24,7 @@ export const createCommentRequestSchema = z.object({
   parentId: commentIdSchema.optional(),
 })
 
-export const commentListQuerySchema = z.object({
-  cursor: z.string().max(MAX_COMMENT_CURSOR_LENGTH).optional(),
-  limit: z.coerce.number().int().min(1).max(50).default(COMMENT_PAGE_SIZE),
-})
+export const commentListQuerySchema = cursorPageQuerySchema(COMMENT_PAGE_SIZE)
 
 export const commentSchema = z.object({
   author: postAuthorSchema,
@@ -36,10 +39,7 @@ export const commentThreadSchema = commentSchema.extend({
   replies: z.array(commentSchema),
 })
 
-export const commentListSchema = z.object({
-  items: z.array(commentThreadSchema),
-  nextCursor: z.string().nullable(),
-})
+export const commentListSchema = cursorPageSchema(commentThreadSchema)
 
 export const deleteCommentResponseSchema = z.object({
   id: z.string(),

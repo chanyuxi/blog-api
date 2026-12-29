@@ -1,4 +1,4 @@
-import type { PublicStorage } from './public-storage'
+import type { PublicStorage } from './interface'
 import type { AppConfig } from '@/core/config/env'
 import type { ConfigService } from '@nestjs/config'
 

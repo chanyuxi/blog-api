@@ -1,5 +1,5 @@
-import type { UserProfilesRepositoryPort } from '../profiles.repository'
-import type { PublicStorage } from '@/infra/storage/public-storage'
+import type { UserProfilesRepositoryPort } from '../interface'
+import type { PublicStorage } from '@/infra/storage/interface'
 
 import { ApiErrorCode } from '@chanyuxi/blog-contracts/api'
 import { Logger } from '@nestjs/common'

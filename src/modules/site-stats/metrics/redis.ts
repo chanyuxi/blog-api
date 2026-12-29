@@ -1,7 +1,7 @@
 import type {
   DailyMetricRecord,
   SiteMetricsRepositoryPort,
-} from '../stats.repository'
+} from '../interface'
 import type { SiteMetric } from './config'
 import type { RedisClientType } from 'redis'
 
@@ -20,12 +20,15 @@ const METRICS_KEY_PREFIX = `${REDIS_KEY_PREFIX}metrics:`
 
 export class RedisMetrics {
   constructor(
-    private readonly client: RedisClientType,
-    private readonly repository: Pick<SiteMetricsRepositoryPort, 'getTotal'>,
+    private readonly redisClient: RedisClientType,
+    private readonly siteStatsRepository: Pick<
+      SiteMetricsRepositoryPort,
+      'getTotal'
+    >,
   ) {}
 
   async drain(metric: SiteMetric) {
-    const entries = await redisCommand(this.client).eval(drainScript, {
+    const entries = await redisCommand(this.redisClient).eval(drainScript, {
       keys: [pendingKey(metric)],
     })
 
@@ -33,14 +36,14 @@ export class RedisMetrics {
   }
 
   async getTotal(metric: SiteMetric): Promise<number> {
-    const command = redisCommand(this.client)
+    const command = redisCommand(this.redisClient)
     const cached = await command.get(totalKey(metric))
 
     if (cached !== null) {
       return Number(cached)
     }
 
-    const dbTotal = await this.repository.getTotal(metric)
+    const dbTotal = await this.siteStatsRepository.getTotal(metric)
     const seeded = await command.eval(seedTotalScript, {
       arguments: [String(dbTotal)],
       keys: [totalKey(metric), pendingKey(metric)],
@@ -50,9 +53,11 @@ export class RedisMetrics {
   }
 
   async increment(metric: SiteMetric, amount: number): Promise<number> {
-    const command = redisCommand(this.client)
+    const command = redisCommand(this.redisClient)
     const exists = await command.exists(totalKey(metric))
-    const dbTotal = exists === 0 ? await this.repository.getTotal(metric) : 0
+    const dbTotal = exists === 0
+      ? await this.siteStatsRepository.getTotal(metric)
+      : 0
     const result = await command.eval(incrementScript, {
       arguments: [String(dbTotal), String(amount), utcDay()],
       keys: [totalKey(metric), pendingKey(metric)],
@@ -62,7 +67,7 @@ export class RedisMetrics {
   }
 
   async invalidateTotal(metric: SiteMetric) {
-    await redisCommand(this.client)
+    await redisCommand(this.redisClient)
       .del(totalKey(metric))
       .catch(() => {})
   }
@@ -71,7 +76,7 @@ export class RedisMetrics {
     const args = records.flatMap(record => [record.day, String(record.amount)])
 
     try {
-      await redisCommand(this.client).eval(restoreScript, {
+      await redisCommand(this.redisClient).eval(restoreScript, {
         arguments: args,
         keys: [pendingKey(metric)],
       })

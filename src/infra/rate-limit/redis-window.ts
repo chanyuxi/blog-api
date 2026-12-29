@@ -13,11 +13,11 @@ return {count, redis.call('PTTL', KEYS[1])}
 `
 
 export class RedisWindow implements ThrottlerStorage {
-  constructor(private readonly client: RedisClientType) {}
+  constructor(private readonly redisClient: RedisClientType) {}
 
   async increment(key: string, ttl: number, limit: number) {
     try {
-      const [totalHits, remaining] = (await redisCommand(this.client).eval(
+      const [totalHits, remaining] = (await redisCommand(this.redisClient).eval(
         incrementWindow,
         {
           arguments: [String(ttl)],

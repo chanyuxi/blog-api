@@ -1,22 +1,9 @@
+import type { PoetryDirectiveNode } from '../interface'
 import type { Element, Root } from 'hast'
 import type { Root as MdastRoot } from 'mdast'
 
 import remarkDirective from 'remark-directive'
 import { visit } from 'unist-util-visit'
-
-/**
- * Narrowed shape of a `:::poetry` directive node; remark-directive extends
- * mdast beyond its published types.
- */
-interface PoetryDirectiveNode {
-  attributes?: Record<string, string | undefined>
-  data?: {
-    hName?: string
-    hProperties?: Record<string, string | undefined>
-  }
-  name: string
-  type: 'containerDirective'
-}
 
 const headingClasses: Record<string, string[]> = {
   h1: ['my-4', 'text-3xl'],

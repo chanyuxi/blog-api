@@ -1,7 +1,8 @@
-name: blog-api-local
+name: blog-local
 
 services:
   postgres:
+    container_name: blog-local-postgres-dev
     image: postgres:18-alpine
     environment:
       POSTGRES_USER: blog
@@ -18,6 +19,7 @@ services:
       retries: 30
 
   redis:
+    container_name: blog-local-redis-dev
     image: redis:8-alpine
     command: ["redis-server", "--save", "", "--appendonly", "no"]
     ports:

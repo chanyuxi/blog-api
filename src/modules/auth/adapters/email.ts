@@ -1,14 +1,6 @@
-import type { AppConfig } from '@/core/config/env'
-import type { ConfigService } from '@nestjs/config'
+import type { AuthConfig, AuthEmail } from '../interface'
 
 import { createTransport } from 'nodemailer'
-
-export interface AuthEmail {
-  url: string
-  user: { email: string }
-}
-
-type AuthConfig = ConfigService<AppConfig, true>
 
 export function createEmailSender(config: AuthConfig) {
   const host = config.get('SMTP_HOST', { infer: true })

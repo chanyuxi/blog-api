@@ -1,4 +1,10 @@
 import { compiledMarkdownNodeSchema } from '@chanyuxi/blog-contracts/markdown'
+import {
+  cursorPageQuerySchema,
+  cursorPageSchema,
+  cursorSchema,
+  DEFAULT_PAGE_SIZE,
+} from '@chanyuxi/blog-contracts/pagination'
 import { z } from 'zod'
 
 export const POST_STATUSES = ['draft', 'published'] as const
@@ -8,23 +14,12 @@ export const MAX_POST_SEARCH_LENGTH = 80
 export const MAX_POST_TAG_LENGTH = 24
 export const MAX_POST_TAGS = 8
 export const MAX_POST_TITLE_LENGTH = 160
-export const POST_PAGE_SIZE = 20
-export const POST_SLUG_MAX_LENGTH = 80
+export const POST_PAGE_SIZE = DEFAULT_PAGE_SIZE
 export type PostStatus = (typeof POST_STATUSES)[number]
 
 export const postStatusSchema = z.enum(POST_STATUSES)
 
-export const postIdSchema = z.string().uuid()
-
-export const postSlugSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(POST_SLUG_MAX_LENGTH)
-  .regex(
-    /^[\p{Letter}\p{Number}-]+$/u,
-    'Use letters, numbers, and hyphens only',
-  )
+export const postIdSchema = z.string().uuid().toLowerCase()
 
 export const postAuthorSchema = z.object({
   avatarUrl: z.string().nullable(),
@@ -37,10 +32,9 @@ export const postSummarySchema = z.object({
   commentCount: z.number().int().nonnegative(),
   createdAt: z.string(),
   description: z.string().nullable(),
-  id: z.string(),
+  id: postIdSchema,
   likeCount: z.number().int().nonnegative(),
   publishedAt: z.string().nullable(),
-  slug: z.string(),
   status: postStatusSchema,
   tags: z.array(z.string()),
   title: z.string(),
@@ -57,25 +51,20 @@ export const postEditorSchema = postSummarySchema.extend({
   version: z.number().int(),
 })
 
-export const postListQuerySchema = z.object({
-  cursor: z.string().min(1).max(200).optional(),
-  limit: z.coerce.number().int().min(1).max(50).default(POST_PAGE_SIZE),
+export const postListQuerySchema = cursorPageQuerySchema(POST_PAGE_SIZE).extend({
+  cursor: cursorSchema.min(1).optional(),
   search: z.string().trim().max(MAX_POST_SEARCH_LENGTH).default(''),
 })
 
-export const postListSchema = z.object({
-  items: z.array(postSummarySchema),
-  nextCursor: z.string().nullable(),
-})
+export const postListSchema = cursorPageSchema(postSummarySchema)
 
 export const deletePostResponseSchema = z.object({
-  id: z.string(),
+  id: postIdSchema,
 })
 
 export const createPostRequestSchema = z.object({
   contentMd: z.string().max(MAX_POST_CONTENT_LENGTH).optional(),
   description: z.string().trim().max(MAX_POST_DESCRIPTION_LENGTH).optional(),
-  slug: postSlugSchema.optional(),
   tags: z
     .array(z.string().trim().min(1).max(MAX_POST_TAG_LENGTH))
     .max(MAX_POST_TAGS)
@@ -91,7 +80,6 @@ export const updatePostRequestSchema = z.object({
     .max(MAX_POST_DESCRIPTION_LENGTH)
     .nullable()
     .optional(),
-  slug: postSlugSchema.optional(),
   tags: z
     .array(z.string().trim().min(1).max(MAX_POST_TAG_LENGTH))
     .max(MAX_POST_TAGS)

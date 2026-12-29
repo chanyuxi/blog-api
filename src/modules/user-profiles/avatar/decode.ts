@@ -1,3 +1,4 @@
+import type { DecodedAvatar } from '../interface'
 import type { ProfileAvatarMimeType } from '@chanyuxi/blog-contracts/profiles'
 
 import { Buffer } from 'node:buffer'
@@ -10,13 +11,6 @@ import {
 } from '@chanyuxi/blog-contracts/profiles'
 
 import { HttpError } from '@/core/http/error'
-
-export interface DecodedAvatar {
-  bytes: Uint8Array
-  contentHash: string
-  contentType: ProfileAvatarMimeType
-  extension: string
-}
 
 const dataUrlPattern
   = /^data:(image\/(?:webp|png|jpeg));base64,([A-Za-z0-9+/=]+)$/

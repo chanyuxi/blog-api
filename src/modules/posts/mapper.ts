@@ -1,10 +1,10 @@
 import type {
   PostEditorRecord,
-  PostListPage,
   PostSummaryRecord,
   PostUpdatePatch,
-} from './types'
+} from './interface'
 import type { Post } from '@/db/schema/app'
+import type { CursorPage } from '@/shared/pagination/interface'
 import type {
   PostEditor,
   PostList,
@@ -25,7 +25,6 @@ export function summaryFromPost(
     id: post.id,
     likeCount: previous.likeCount,
     publishedAt: post.publishedAt,
-    slug: post.slug,
     status: post.status,
     tags,
     title: post.title,
@@ -42,7 +41,7 @@ export function toEditor(post: PostEditorRecord): PostEditor {
   }
 }
 
-export function toPostList(page: PostListPage): PostList {
+export function toPostList(page: CursorPage<PostSummaryRecord>): PostList {
   return {
     items: page.items.map(toSummary),
     nextCursor: page.nextCursor,
@@ -58,7 +57,6 @@ export function toSummary(post: PostSummaryRecord): PostSummary {
     id: post.id,
     likeCount: post.likeCount,
     publishedAt: post.publishedAt?.toISOString() ?? null,
-    slug: post.slug,
     status: post.status,
     tags: post.tags,
     title: post.title,

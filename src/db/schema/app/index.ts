@@ -1,4 +1,3 @@
-import { authorQuotas } from './author-quotas'
 import { entries } from './entries'
 import { entryComments } from './entry-comments'
 import { entryLikes } from './entry-likes'
@@ -7,8 +6,6 @@ import { profiles } from './profiles'
 import { siteCounters, siteMetricsDaily } from './site-metrics'
 import { entryTags, tags } from './tags'
 
-export { authorQuotas } from './author-quotas'
-export type { AuthorQuota } from './author-quotas'
 export { entries, entryKind, entryStatus } from './entries'
 export type { Entry, Post } from './entries'
 export { entryComments } from './entry-comments'
@@ -34,7 +31,6 @@ export { entryTags, tags } from './tags'
 export type { EntryTag, Tag } from './tags'
 
 export const appSchema = {
-  authorQuotas,
   entries,
   entryComments,
   entryLikes,

@@ -1,4 +1,4 @@
-import type { CommentRecord } from './types'
+import type { CommentRecord } from './interface'
 import type { Comment, CommentThread } from '@chanyuxi/blog-contracts/interactions'
 
 export function toComment(comment: CommentRecord): Comment {

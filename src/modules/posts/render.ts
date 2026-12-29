@@ -2,7 +2,7 @@ import type {
   PostDetailRecord,
   PostRenderInput,
   PublicPostsRepositoryPort,
-} from './types'
+} from './interface'
 
 import { createHash } from 'node:crypto'
 

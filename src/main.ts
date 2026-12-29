@@ -11,7 +11,7 @@ import { Logger } from 'nestjs-pino'
 
 import { configureApp } from '@/core/bootstrap/configure-app'
 
-import { AppModule } from './app.module'
+import { AppModule } from './module'
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {

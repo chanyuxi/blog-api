@@ -30,11 +30,10 @@ export const profiles = app.table(
       .notNull(),
     displayName: text('display_name'),
 
-    // explicit and can also be used for reporting.
+    // Registration creates the profile. Only setup marks it as complete.
     profileCompletedAt: timestamp('profile_completed_at', {
       withTimezone: true,
     }),
-    // The profile setup completion time replaces a boolean flag so the gate is
     role: userRole('role').default(DEFAULT_USER_ROLE).notNull(),
 
     updatedAt: timestamp('updated_at', { withTimezone: true })
