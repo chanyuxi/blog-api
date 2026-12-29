@@ -10,10 +10,10 @@ import {
 import { SkipThrottle } from '@nestjs/throttler'
 import { sql } from 'drizzle-orm'
 
-import { Public } from '@/core/metadata'
+import { Public } from '@/core/http/decorators'
 import { DATABASE } from '@/db/database.module'
-import { redisCommand } from '@/infra/redis'
-import { REDIS } from '@/infra/redis.module'
+import { redisCommand } from '@/infra/redis/command'
+import { REDIS } from '@/infra/redis/redis.module'
 
 @Controller('health')
 @Public()

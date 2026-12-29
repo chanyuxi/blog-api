@@ -1,0 +1,36 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug API errors without a database",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}",
+      "program": "${workspaceFolder}/dist/src/main.js",
+      "envFile": "${workspaceFolder}/.env.local",
+      "env": {
+        "NODE_ENV": "test",
+        "HOST": "127.0.0.1",
+        "PORT": "3000",
+        "DATABASE_URL": "postgresql://127.0.0.1:1/unused",
+        "CORS_ORIGINS": "http://localhost:3987,http://localhost:5173"
+      },
+      "sourceMapPathOverrides": {
+        "webpack://@chanyuxi/blog-api/./*": "${workspaceFolder}/*"
+      },
+      "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
+    },
+    {
+      "name": "Attach to Nest watch mode",
+      "type": "node",
+      "request": "attach",
+      "address": "127.0.0.1",
+      "port": 9229,
+      "restart": true,
+      "sourceMapPathOverrides": {
+        "webpack://@chanyuxi/blog-api/./*": "${workspaceFolder}/*"
+      },
+      "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
+    }
+  ]
+}

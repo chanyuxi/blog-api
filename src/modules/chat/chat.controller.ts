@@ -1,11 +1,12 @@
 import type { ChatRequest } from '@chanyuxi/blog-contracts/chat'
 import type { Response as ExpressResponse } from 'express'
 
-import { ChatErrorCode, chatRequestSchema } from '@chanyuxi/blog-contracts/chat'
+import { chatRequestSchema } from '@chanyuxi/blog-contracts/chat'
 import { Body, Controller, HttpCode, Inject, Logger, Post, Res } from '@nestjs/common'
 
-import { HttpError, validate } from '@/core/http'
-import { PerMinute, Public, SkipEnvelope } from '@/core/metadata'
+import { PerMinute, Public, SkipEnvelope } from '@/core/http/decorators'
+import { HttpError } from '@/core/http/error'
+import { validate } from '@/core/http/validation.pipe'
 
 import { ChatService, ChatUnavailableError } from './chat.service'
 
@@ -21,8 +22,7 @@ export class ChatController {
   @Public()
   @SkipEnvelope()
   async stream(
-    @Body(validate(chatRequestSchema, ChatErrorCode.InvalidRequest))
-    body: ChatRequest,
+    @Body(validate(chatRequestSchema)) body: ChatRequest,
     @Res({ passthrough: true }) res: ExpressResponse,
   ) {
     const controller = new AbortController()
@@ -45,11 +45,7 @@ export class ChatController {
     }
     catch (error) {
       if (error instanceof ChatUnavailableError) {
-        throw new HttpError(
-          503,
-          ChatErrorCode.Unavailable,
-          'AI Chat is currently unavailable',
-        )
+        throw HttpError.serviceUnavailable('AI Chat is currently unavailable')
       }
 
       this.logger.error(
@@ -57,11 +53,7 @@ export class ChatController {
         error instanceof Error ? error.stack : undefined,
       )
 
-      throw new HttpError(
-        502,
-        ChatErrorCode.UpstreamFailed,
-        'AI request failed',
-      )
+      throw HttpError.badGateway('AI request failed')
     }
   }
 }

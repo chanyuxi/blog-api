@@ -5,18 +5,6 @@ export const COMMENT_PAGE_SIZE = 20
 export const MAX_COMMENT_BODY_LENGTH = 2000
 export const MAX_COMMENT_CURSOR_LENGTH = 200
 
-export const CommentErrorCode = {
-  Forbidden: 'COMMENT_FORBIDDEN',
-  InvalidRequest: 'COMMENT_INVALID',
-  NotFound: 'COMMENT_NOT_FOUND',
-  ParentNotFound: 'COMMENT_PARENT_NOT_FOUND',
-} as const
-
-export const LikeErrorCode = {
-  InvalidRequest: 'LIKE_INVALID',
-  NotFound: 'LIKE_NOT_FOUND',
-} as const
-
 export const commentIdSchema = z.string().uuid()
 
 export const commentBodySchema = z

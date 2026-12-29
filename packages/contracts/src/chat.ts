@@ -4,12 +4,6 @@ export const MAX_CHAT_CONTEXT_MESSAGES = 21
 export const MAX_CHAT_MESSAGE_LENGTH = 4_000
 export const MAX_CHAT_ASSISTANT_MESSAGE_LENGTH = 8_000
 
-export const ChatErrorCode = {
-  InvalidRequest: 'INVALID_CHAT_REQUEST',
-  Unavailable: 'CHAT_UNAVAILABLE',
-  UpstreamFailed: 'AI_UPSTREAM_FAILED',
-} as const
-
 export const chatTurnSchema = z.object({
   content: z.string().trim().min(1).max(MAX_CHAT_ASSISTANT_MESSAGE_LENGTH),
   role: z.enum(['user', 'assistant']),

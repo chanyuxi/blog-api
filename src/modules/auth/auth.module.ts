@@ -1,4 +1,4 @@
-import type { AppConfig } from '@/core/config'
+import type { AppConfig } from '@/core/config/env'
 import type { BlogDatabase } from '@/db/database.module'
 import type { RedisClientType } from 'redis'
 
@@ -6,11 +6,11 @@ import { Module } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 
 import { DATABASE } from '@/db/database.module'
-import { REDIS } from '@/infra/redis.module'
+import { REDIS } from '@/infra/redis/redis.module'
 
 import { createAuth } from './auth.factory'
-import { SessionGuard } from './auth.session.guard'
-import { BETTER_AUTH } from './auth.tokens'
+import { SessionGuard } from './session/session.guard'
+import { BETTER_AUTH } from './tokens'
 
 type AuthConfig = ConfigService<AppConfig, true>
 

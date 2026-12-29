@@ -25,6 +25,5 @@ commitlint.config.ts
 README.md
 CHANGELOG.md
 docs
-deploy
-docker-compose.yml
+docker-compose*.yml
 Dockerfile

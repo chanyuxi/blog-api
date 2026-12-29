@@ -1,15 +1,14 @@
 name: blog-api-local
 
-x-database-url: &database-url postgresql://blog:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.local}@postgres:5432/blog
-x-api-image: &api-image blog-api-local:workspace
-
 services:
   postgres:
     image: postgres:18-alpine
     environment:
       POSTGRES_USER: blog
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.local}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: blog
+    ports:
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql
     healthcheck:
@@ -21,42 +20,13 @@ services:
   redis:
     image: redis:8-alpine
     command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s
       timeout: 3s
       retries: 15
-
-  migrate:
-    image: *api-image
-    pull_policy: never
-    healthcheck:
-      disable: true
-    environment:
-      DATABASE_URL: *database-url
-    command: ["node", "scripts/migrate.mjs"]
-    depends_on:
-      postgres:
-        condition: service_healthy
-
-  api:
-    image: *api-image
-    build: .
-    pull_policy: never
-    environment:
-      NODE_ENV: development
-      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET in .env.local}
-      BETTER_AUTH_URL: http://localhost:3000
-      CORS_ORIGINS: http://localhost:5173
-      DATABASE_URL: *database-url
-      REDIS_URL: redis://redis:6379
-    ports:
-      - "127.0.0.1:3000:3000"
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-      redis:
-        condition: service_healthy
 
 volumes:
   postgres_data:

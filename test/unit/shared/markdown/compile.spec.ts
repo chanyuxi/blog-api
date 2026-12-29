@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { compileMarkdown } from '@/shared/markdown/compile'
-import { postPresentation } from '@/shared/markdown/presentation/post/index'
+import { postPresentation } from '@/shared/markdown/presentation/post'
 
 interface CompiledNode {
   children: CompiledNode[]
@@ -75,6 +75,30 @@ describe('compileMarkdown', () => {
         String(node.properties.className ?? '').includes('select-none'),
       ),
     ).toBe(true)
+  })
+
+  it('preserves changelog headings and list styles', async () => {
+    const nodes = elements(await compileMarkdown('## Release\n\n- Change', {
+      mode: 'changelog',
+    }))
+
+    expect(nodes.find(node => node.tag === 'h2')?.properties.className)
+      .toContain('border-hairline')
+    expect(nodes.find(node => node.tag === 'ul')?.properties.className)
+      .toBe('mt-4 space-y-2')
+  })
+
+  it('keeps the poetry title and formats lyric lines', async () => {
+    const content = await compileMarkdown(
+      ':::poetry{title="Night" type="lyric"}\nFirst line\n:::',
+      { mode: 'poetry' },
+    )
+
+    const nodes = elements(content)
+
+    expect(nodes[1]?.children).toEqual(['Night'])
+    expect(nodes[2]?.properties.className).toContain('text-left')
+    expect(nodes.find(node => node.tag === 'p')?.children).toEqual(['First line'])
   })
 
   it('sanitizes with the post presentation schema', () => {

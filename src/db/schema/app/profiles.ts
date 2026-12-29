@@ -10,7 +10,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core'
 
-import { DEFAULT_USER_ROLE } from '@/shared/constants/user-roles'
+import { DEFAULT_USER_ROLE } from '@/shared/profiles/roles'
 
 import { authUser } from '../auth'
 

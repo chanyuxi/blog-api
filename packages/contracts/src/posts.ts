@@ -12,14 +12,6 @@ export const POST_PAGE_SIZE = 20
 export const POST_SLUG_MAX_LENGTH = 80
 export type PostStatus = (typeof POST_STATUSES)[number]
 
-export const PostErrorCode = {
-  Conflict: 'POST_CONFLICT',
-  Forbidden: 'POST_FORBIDDEN',
-  InvalidRequest: 'POST_INVALID',
-  Limit: 'POST_LIMIT',
-  NotFound: 'POST_NOT_FOUND',
-} as const
-
 export const postStatusSchema = z.enum(POST_STATUSES)
 
 export const postIdSchema = z.string().uuid()

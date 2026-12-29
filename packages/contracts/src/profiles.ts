@@ -18,11 +18,6 @@ export const PROFILE_AVATAR_MIME_TYPES = [
 
 export type ProfileAvatarMimeType = (typeof PROFILE_AVATAR_MIME_TYPES)[number]
 
-export const ProfileSetupErrorCode = {
-  InvalidRequest: 'PROFILE_SETUP_INVALID',
-  StorageUnavailable: 'PROFILE_SETUP_STORAGE_UNAVAILABLE',
-} as const
-
 // The app-owned profile view attached to the current user.
 export const meProfileSchema = z.object({
   avatarUrl: z.string().nullable(),

@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common'
 
-import { SiteMetricsStore } from './site-metrics.store'
-import { SiteStatsController } from './site-stats.controller'
-import { SiteStatsRepository } from './site-stats.repository'
-import { SiteStatsService } from './site-stats.service'
+import { SiteMetricsStore } from './metrics/metrics.store'
+import { SiteStatsController } from './stats.controller'
+import { SiteStatsRepository } from './stats.repository'
+import { SiteStatsService } from './stats.service'
 
 @Module({
   controllers: [SiteStatsController],

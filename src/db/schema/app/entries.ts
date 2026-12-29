@@ -10,7 +10,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core'
 
-import { DEFAULT_ENTRY_KIND, ENTRY_KINDS } from '@/shared/constants/entries'
+import { DEFAULT_ENTRY_KIND, ENTRY_KINDS } from '@/shared/content/entries'
 
 import { authUser } from '../auth'
 

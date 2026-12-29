@@ -1,5 +1,3 @@
-import type { AppConfig } from '@/core/config'
-
 import process from 'node:process'
 
 import { Module } from '@nestjs/common'
@@ -8,14 +6,15 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core'
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler'
 import { LoggerModule } from 'nestjs-pino'
 
-import { ApiEnvelopeInterceptor } from '@/core/api-envelope.interceptor'
-import { ApiExceptionFilter } from '@/core/api-exception.filter'
-import { envSchema } from '@/core/config'
+import { envSchema } from '@/core/config/env'
+import { loggerOptions } from '@/core/config/logger'
+import { ApiEnvelopeInterceptor } from '@/core/http/api-envelope.interceptor'
+import { ApiExceptionFilter } from '@/core/http/api-exception.filter'
 import { DatabaseModule } from '@/db/database.module'
-import { rateLimits } from '@/infra/rate-limit'
-import { REDIS, RedisModule } from '@/infra/redis.module'
+import { rateLimitOptions } from '@/infra/rate-limit/options'
+import { REDIS, RedisModule } from '@/infra/redis/redis.module'
 import { AuthModule } from '@/modules/auth/auth.module'
-import { SessionGuard } from '@/modules/auth/auth.session.guard'
+import { SessionGuard } from '@/modules/auth/session/session.guard'
 import { ChatModule } from '@/modules/chat/chat.module'
 import { HealthModule } from '@/modules/health/health.module'
 import { InteractionsModule } from '@/modules/interactions/interactions.module'
@@ -38,7 +37,10 @@ import { UserProfilesModule } from '@/modules/user-profiles/user-profiles.module
 
     DatabaseModule,
     RedisModule,
-    ThrottlerModule.forRootAsync({ inject: [REDIS], useFactory: rateLimits }),
+    ThrottlerModule.forRootAsync({
+      inject: [REDIS],
+      useFactory: rateLimitOptions,
+    }),
 
     AuthModule,
     HealthModule,
@@ -60,35 +62,3 @@ import { UserProfilesModule } from '@/modules/user-profiles/user-profiles.module
   ],
 })
 export class AppModule {}
-
-function loggerOptions(config: ConfigService<AppConfig, true>) {
-  return {
-    pinoHttp: {
-      level: config.get('LOG_LEVEL', { infer: true }),
-
-      redact: ['password', 'token', 'authorization', 'cookie'],
-
-      serializers: {
-        err: (error: unknown) => {
-          if (!(error instanceof Error)) {
-            return { type: 'UnknownError' }
-          }
-
-          return {
-            message: error.message,
-            stack: error.stack,
-            type: error.name,
-          }
-        },
-        req: (req: { id: string, method: string, url?: string }) => ({
-          id: req.id,
-          method: req.method,
-          url: req.url?.split('?')[0],
-        }),
-        res: (res: { statusCode: number }) => ({
-          statusCode: res.statusCode,
-        }),
-      },
-    },
-  }
-}

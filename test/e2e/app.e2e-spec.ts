@@ -2,12 +2,14 @@ import type { NestExpressApplication } from '@nestjs/platform-express'
 
 import { randomBytes } from 'node:crypto'
 
-import { apiErrorResponseSchema } from '@chanyuxi/blog-contracts/api'
+import { ApiErrorCode, apiErrorResponseSchema } from '@chanyuxi/blog-contracts/api'
+import { Logger } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import request from 'supertest'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 
-import { configureApp } from '@/core/configure'
+import { configureApp } from '@/core/bootstrap/configure-app'
+import { ChatService, ChatUnavailableError } from '@/modules/chat/chat.service'
 
 let app: NestExpressApplication
 
@@ -62,7 +64,9 @@ it('preserves Better Auth native output and credentials policy', async () => {
 })
 
 it('requires a session on author routes', async () => {
-  await request(app.getHttpServer()).get('/api/me/posts').expect(401)
+  const result = await request(app.getHttpServer()).get('/api/me/posts').expect(401)
+
+  expect(apiErrorResponseSchema.parse(result.body).error.code).toBe(ApiErrorCode.Unauthenticated)
   await request(app.getHttpServer()).get('/api/me').expect(401)
   await request(app.getHttpServer())
     .put('/api/me/profile')
@@ -91,7 +95,7 @@ it('validates public interaction queries before querying the database', async ()
     .expect(400)
   const { error } = apiErrorResponseSchema.parse(result.body)
 
-  expect(error.code).toBe('COMMENT_INVALID')
+  expect(error.code).toBe(ApiErrorCode.InvalidRequest)
   expect(error.fields).toContainEqual(
     expect.objectContaining({ path: 'limit' }),
   )
@@ -101,7 +105,7 @@ it('validates public interaction queries before querying the database', async ()
     .expect(400)
   const cursorError = apiErrorResponseSchema.parse(cursorResult.body)
 
-  expect(cursorError.error.code).toBe('COMMENT_INVALID')
+  expect(cursorError.error.code).toBe(ApiErrorCode.InvalidRequest)
   expect(cursorError.error.fields).toBeUndefined()
 })
 
@@ -118,7 +122,7 @@ it('rejects untrusted writes', async () => {
       .expect('Cache-Control', 'no-store')
 
     expect(result.body).toMatchObject({
-      error: { code: 'FORBIDDEN' },
+      error: { code: ApiErrorCode.Forbidden },
       meta: { requestId: result.headers['x-request-id'] },
     })
   }
@@ -131,7 +135,7 @@ it('validates public endpoints before querying the database', async () => {
     .expect(400)
   const { error, meta } = apiErrorResponseSchema.parse(result.body)
 
-  expect(error.code).toBe('INVALID_INCREMENT')
+  expect(error.code).toBe(ApiErrorCode.InvalidRequest)
   expect(meta.requestId).toBe(result.headers['x-request-id'])
   expect(error.fields).toContainEqual(
     expect.objectContaining({ path: 'increment' }),
@@ -144,13 +148,13 @@ it('validates public endpoints before querying the database', async () => {
     .expect(400)
   const postCursorError = apiErrorResponseSchema.parse(postCursorResult.body)
 
-  expect(postCursorError.error.code).toBe('POST_INVALID')
+  expect(postCursorError.error.code).toBe(ApiErrorCode.InvalidRequest)
 })
 
 it('rejects malformed and oversized JSON before handling likes', async () => {
   for (const [body, status, code] of [
-    ['{', 400, 'INVALID_REQUEST'],
-    ['a'.repeat(1_048_577), 413, 'PAYLOAD_TOO_LARGE'],
+    ['{', 400, ApiErrorCode.InvalidRequest],
+    ['a'.repeat(1_048_577), 413, ApiErrorCode.PayloadTooLarge],
   ] as const) {
     const response = await request(app.getHttpServer())
       .post('/api/site/likes')
@@ -164,14 +168,38 @@ it('rejects malformed and oversized JSON before handling likes', async () => {
   }
 })
 
-it('limits public chat requests', async () => {
-  for (let i = 0; i < 6; i++) {
-    await request(app.getHttpServer()).post('/api/chat').send({}).expect(400)
+it('reports chat failures and limits requests after six attempts', async ({ onTestFinished }) => {
+  const server = app.getHttpServer()
+  const body = { messages: [{ content: 'Hello', role: 'user' }] }
+
+  onTestFinished(() => {
+    vi.restoreAllMocks()
+  })
+  vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {})
+  vi.spyOn(app.get(ChatService), 'streamChat')
+    .mockRejectedValueOnce(new ChatUnavailableError())
+    .mockRejectedValueOnce(new Error('Upstream failed'))
+
+  for (const [status, code] of [
+    [503, ApiErrorCode.ServiceUnavailable],
+    [502, ApiErrorCode.BadGateway],
+  ] as const) {
+    const result = await request(server).post('/api/chat').send(body).expect(status)
+
+    expect(apiErrorResponseSchema.parse(result.body).error.code).toBe(code)
   }
 
-  await request(app.getHttpServer())
+  for (let i = 0; i < 4; i++) {
+    const result = await request(server).post('/api/chat').send({}).expect(400)
+
+    expect(apiErrorResponseSchema.parse(result.body).error.code).toBe(ApiErrorCode.InvalidRequest)
+  }
+
+  const limited = await request(server)
     .post('/api/chat')
     .send({})
     .expect(429)
     .expect('Retry-After', /^\d+$/)
+
+  expect(apiErrorResponseSchema.parse(limited.body).error.code).toBe(ApiErrorCode.RateLimited)
 })

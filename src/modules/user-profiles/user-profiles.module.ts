@@ -1,28 +1,15 @@
-import type { AppConfig } from '@/core/config'
-import type { PublicStorage } from '@/core/storage'
-
 import { Module } from '@nestjs/common'
-import { ConfigService } from '@nestjs/config'
 
-import { createPublicStorage, PUBLIC_STORAGE } from '@/core/storage'
+import { StorageModule } from '@/infra/storage/storage.module'
 
-import { UserProfilesController } from './user-profiles.controller'
-import { UserProfilesRepository } from './user-profiles.repository'
-import { UserProfilesService } from './user-profiles.service'
+import { UserProfilesController } from './profiles.controller'
+import { UserProfilesRepository } from './profiles.repository'
+import { UserProfilesService } from './profiles.service'
 
 @Module({
   controllers: [UserProfilesController],
   exports: [UserProfilesService],
-  providers: [
-    UserProfilesRepository,
-    {
-      inject: [ConfigService],
-      provide: PUBLIC_STORAGE,
-      useFactory: (
-        config: ConfigService<AppConfig, true>,
-      ): null | PublicStorage => createPublicStorage(config) ?? null,
-    },
-    UserProfilesService,
-  ],
+  imports: [StorageModule],
+  providers: [UserProfilesRepository, UserProfilesService],
 })
 export class UserProfilesModule {}

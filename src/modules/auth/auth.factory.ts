@@ -1,4 +1,4 @@
-import type { AppConfig } from '@/core/config'
+import type { AppConfig } from '@/core/config/env'
 import type { BlogDatabase } from '@/db/database.module'
 import type { ConfigService } from '@nestjs/config'
 import type { RedisClientType } from 'redis'
@@ -9,8 +9,8 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 
 import { authSchema } from '@/db/schema/auth'
 
-import { createEmailSender } from './auth.email'
-import { createRedisSecondaryStorage } from './auth.secondary-storage'
+import { createEmailSender } from './adapters/email'
+import { createRedisSecondaryStorage } from './adapters/secondary-storage'
 
 export type BlogAuth = ReturnType<typeof createAuth>
 
@@ -24,14 +24,7 @@ export function createAuth(
   const send = createEmailSender(config)
   const secondaryStorage
     = redis === null ? undefined : createRedisSecondaryStorage(redis)
-  const baseUrl = config.getOrThrow<string>('BETTER_AUTH_URL')
-  const secondaryUrl = config.get('BETTER_AUTH_SECONDARY_URL', { infer: true })
-  const trustedOrigins = [
-    ...new Set([
-      ...config.getOrThrow<string[]>('CORS_ORIGINS'),
-      baseUrl,
-    ]),
-  ]
+  const { baseURL, trustedOrigins } = authUrls(config)
 
   return betterAuth({
     advanced: {
@@ -43,12 +36,8 @@ export function createAuth(
 
     appName: 'Chanyuxi Blog',
     basePath: '/api/auth',
-    baseURL: secondaryUrl
-      ? {
-          allowedHosts: [new URL(baseUrl).host, new URL(secondaryUrl).host],
-          protocol: 'https',
-        }
-      : baseUrl,
+    baseURL,
+
     database: drizzleAdapter(db, {
       provider: 'pg',
       schema: authSchema,
@@ -68,20 +57,7 @@ export function createAuth(
         }
       : undefined,
 
-    logger: {
-      level: 'warn',
-      log(level, message, ...args) {
-        const error = args.find((arg): arg is Error => arg instanceof Error)
-        const suffix = error ? `: ${error.message}` : ''
-
-        if (level === 'error') {
-          Logger.error(`${message}${suffix}`, error?.stack, 'BetterAuth')
-        }
-        else {
-          Logger.warn(`${message}${suffix}`, 'BetterAuth')
-        }
-      },
-    },
+    logger: { level: 'warn', log: logAuth },
 
     rateLimit: {
       enabled: true,
@@ -91,9 +67,35 @@ export function createAuth(
     },
 
     secondaryStorage,
-
     secret: config.getOrThrow<string>('AUTH_SECRET'),
-
     trustedOrigins,
   })
+}
+
+function authUrls(config: AuthConfig) {
+  const primary = config.getOrThrow<string>('BETTER_AUTH_URL')
+  const secondary = config.get('BETTER_AUTH_SECONDARY_URL', { infer: true })
+  const origins = config.getOrThrow<string[]>('CORS_ORIGINS')
+
+  return {
+    baseURL: secondary
+      ? {
+          allowedHosts: [new URL(primary).host, new URL(secondary).host],
+          protocol: 'https' as const,
+        }
+      : primary,
+    trustedOrigins: [...new Set([...origins, primary])],
+  }
+}
+
+function logAuth(level: string, message: string, ...args: unknown[]) {
+  const error = args.find(arg => arg instanceof Error)
+  const suffix = error ? `: ${error.message}` : ''
+
+  if (level === 'error') {
+    Logger.error(`${message}${suffix}`, error?.stack, 'BetterAuth')
+  }
+  else {
+    Logger.warn(`${message}${suffix}`, 'BetterAuth')
+  }
 }

@@ -1,6 +1,6 @@
 import 'reflect-metadata'
 
-import type { AppConfig } from '@/core/config'
+import type { AppConfig } from '@/core/config/env'
 import type { NestExpressApplication } from '@nestjs/platform-express'
 
 import process from 'node:process'
@@ -9,7 +9,7 @@ import { ConfigService } from '@nestjs/config'
 import { NestFactory } from '@nestjs/core'
 import { Logger } from 'nestjs-pino'
 
-import { configureApp } from '@/core/configure'
+import { configureApp } from '@/core/bootstrap/configure-app'
 
 import { AppModule } from './app.module'
 
@@ -26,7 +26,10 @@ async function bootstrap() {
 
   const config = app.get<ConfigService<AppConfig, true>>(ConfigService)
 
-  await app.listen(config.get('PORT', { infer: true }), config.get('HOST', { infer: true }))
+  await app.listen(
+    config.get('PORT', { infer: true }),
+    config.get('HOST', { infer: true }),
+  )
 }
 
 bootstrap().catch((error: unknown) => {

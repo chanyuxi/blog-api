@@ -1,17 +1,13 @@
-import type { AppConfig } from '@/core/config'
+import type { AppConfig } from '@/core/config/env'
 import type { ChatTurn } from '@chanyuxi/blog-contracts/chat'
 
-import { MAX_CHAT_CONTEXT_MESSAGES } from '@chanyuxi/blog-contracts/chat'
 import { Inject, Injectable } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import OpenAI from 'openai'
 
-import {
-  MAX_CHAT_CONTEXT_CHARACTERS,
-  MAX_CHAT_OUTPUT_TOKENS,
-} from '@/shared/constants/chat'
-
-import { toChatStream } from './chat.stream'
+import { selectRecentMessages } from './context'
+import { MAX_CHAT_OUTPUT_TOKENS } from './limits'
+import { toChatStream } from './stream'
 
 const SYSTEM_PROMPT = [
   'You are a helpful assistant. Answer clearly in plain text paragraphs.',
@@ -91,27 +87,6 @@ export class ChatUnavailableError extends Error {
     super('AI Chat is missing required server environment variables')
     this.name = 'ChatUnavailableError'
   }
-}
-
-/** Keeps recent complete exchanges within a predictable prompt size. */
-export function selectRecentMessages(messages: ChatTurn[]) {
-  const context = messages.slice(-MAX_CHAT_CONTEXT_MESSAGES)
-  let characters = context.reduce(
-    (total, message) => total + message.content.length,
-    0,
-  )
-
-  while (context.length > 1 && characters > MAX_CHAT_CONTEXT_CHARACTERS) {
-    // Remove the oldest exchange as a pair.
-    const removed = context.splice(0, 2)
-
-    characters -= removed.reduce(
-      (total, message) => total + message.content.length,
-      0,
-    )
-  }
-
-  return context
 }
 
 function createClient(config: ChatConfig): OpenAI {

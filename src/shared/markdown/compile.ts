@@ -1,5 +1,3 @@
-import type { CompiledMarkdownElement, CompiledMarkdownNode } from '@chanyuxi/blog-contracts/markdown'
-import type { Content, Element, Root } from 'hast'
 import type { PluggableList } from 'unified'
 
 import rehypeRaw from 'rehype-raw'
@@ -9,18 +7,19 @@ import remarkParse from 'remark-parse'
 import remarkRehype from 'remark-rehype'
 import { unified } from 'unified'
 
-import { changelogPresentation } from '@/shared/markdown/presentation/changelog/index'
-import { poetryPresentation } from '@/shared/markdown/presentation/poetry/index'
-import { postPresentation } from '@/shared/markdown/presentation/post/index'
+import { changelogPresentation } from './presentation/changelog'
+import { poetryPresentation } from './presentation/poetry'
+import { postPresentation } from './presentation/post'
+import { serializeChildren } from './serialize'
 
 export interface CompileMarkdownOptions {
-  /** Required: selects the presentation pass applied to the compiled output. */
+  /** Select the presentation applied to the compiled output. */
   mode: MarkdownMode
   /** Whether the tree must be sanitized for untrusted (database-backed) authors. */
   sanitize?: boolean
 }
 
-/** Content kind; each mode owns a presentation in `presentation/<mode>`. */
+/** Each mode has a matching file in the presentation directory. */
 export type MarkdownMode = 'changelog' | 'poetry' | 'post'
 
 /** Pipeline extensions a presentation mode contributes to `compileMarkdown`. */
@@ -53,8 +52,7 @@ export async function compileMarkdown(
   const { mode, sanitize = false } = options
   const presentation = presentations[mode]
 
-  // Raw HTML is parsed first, then stripped down for untrusted input; the
-  // presentation pass afterwards only adds attributes we generated ourselves.
+  // Sanitize raw HTML before presentation plugins add generated attributes.
   const processor = unified()
     .use(remarkParse)
     .use(remarkGfm)
@@ -71,39 +69,4 @@ export async function compileMarkdown(
   const tree = await processor.run(processor.parse(markdown))
 
   return serializeChildren(tree)
-}
-
-function serializeChildren(root: Root) {
-  return root.children.flatMap(serializeNode)
-}
-
-function serializeNode(node: Content): CompiledMarkdownNode[] {
-  if (node.type === 'text') {
-    return [node.value]
-  }
-
-  if (node.type !== 'element') {
-    return []
-  }
-
-  return [
-    {
-      children: node.children.flatMap(serializeNode),
-      properties: serializeProperties(node.properties),
-      tag: node.tagName,
-    },
-  ]
-}
-
-/** hast exposes class lists as arrays; join them into the strings the renderer consumes. */
-function serializeProperties(properties: Element['properties']) {
-  return Object.fromEntries(
-    Object.entries(properties).flatMap(([key, value]) => {
-      if (value === null || value === undefined) {
-        return []
-      }
-
-      return [[key, Array.isArray(value) ? value.join(' ') : value]]
-    }),
-  ) as CompiledMarkdownElement['properties']
 }

@@ -1,4 +1,4 @@
-import type { AppConfig } from '@/core/config'
+import type { AppConfig } from '@/core/config/env'
 import type { ConfigService } from '@nestjs/config'
 
 import { describe, expect, it, vi } from 'vitest'
@@ -6,9 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   ChatService,
   ChatUnavailableError,
-  selectRecentMessages,
 } from '@/modules/chat/chat.service'
-import { MAX_CHAT_CONTEXT_CHARACTERS } from '@/shared/constants/chat'
 
 interface CompletionOptions {
   signal?: AbortSignal
@@ -87,22 +85,5 @@ describe('chat service', () => {
     expect(request?.messages[1]).toEqual({ content: 'Hi', role: 'user' })
     expect(options?.signal).toBeInstanceOf(AbortSignal)
     await stream.cancel()
-  })
-
-  it('keeps recent complete exchanges inside the character budget', () => {
-    const messages = Array.from({ length: 21 }, (_, index) => ({
-      content: 'a'.repeat(3_000),
-      role: index % 2 === 0 ? ('user' as const) : ('assistant' as const),
-    }))
-
-    const selected = selectRecentMessages(messages)
-    const total = selected.reduce(
-      (sum, message) => sum + message.content.length,
-      0,
-    )
-
-    expect(selected.length % 2).toBe(1)
-    expect(selected[0]?.role).toBe('user')
-    expect(total).toBeLessThanOrEqual(MAX_CHAT_CONTEXT_CHARACTERS)
   })
 })

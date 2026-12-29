@@ -1,4 +1,4 @@
-import type { AppConfig } from '@/core/config'
+import type { AppConfig } from '@/core/config/env'
 
 import { randomBytes } from 'node:crypto'
 
@@ -6,7 +6,7 @@ import { ConfigService } from '@nestjs/config'
 import { Pool } from 'pg'
 import { afterAll, expect, it } from 'vitest'
 
-import { envSchema } from '@/core/config'
+import { envSchema } from '@/core/config/env'
 import { createDatabase } from '@/db'
 import { createAuth } from '@/modules/auth/auth.factory'
 

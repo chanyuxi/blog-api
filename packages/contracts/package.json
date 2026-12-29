@@ -1,7 +1,7 @@
 {
   "name": "@chanyuxi/blog-contracts",
   "type": "module",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Public API schemas and types for the Chanyuxi blog",
   "author": "chanyuxi",
   "license": "UNLICENSED",
