@@ -2,21 +2,21 @@ import { Module } from '@nestjs/common'
 
 import { UserProfilesModule } from '@/modules/user-profiles/module'
 
-import { CommentsController } from './comments/controller'
-import { CommentsRepository } from './comments/repository'
-import { CommentsService } from './comments/service'
-import { LikesController } from './likes/controller'
-import { LikesRepository } from './likes/repository'
-import { LikesService } from './likes/service'
+import { CommentsController } from './controllers/comments'
+import { PostLikesController } from './controllers/post-likes'
+import { CommentsRepository } from './repository/comments'
+import { PostLikesRepository } from './repository/post-likes'
+import { CommentsService } from './services/comments'
+import { PostLikesService } from './services/post-likes'
 
 @Module({
-  controllers: [CommentsController, LikesController],
+  controllers: [CommentsController, PostLikesController],
   imports: [UserProfilesModule],
   providers: [
     CommentsRepository,
     CommentsService,
-    LikesRepository,
-    LikesService,
+    PostLikesRepository,
+    PostLikesService,
   ],
 })
 export class InteractionsModule {}

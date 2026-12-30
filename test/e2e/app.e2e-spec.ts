@@ -4,6 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express'
 import { randomBytes, randomUUID } from 'node:crypto'
 
 import { ApiErrorCode, apiErrorResponseSchema } from '@chanyuxi/blog-contracts/api'
+import { commentListSchema, commentReplyListSchema, commentSchema } from '@chanyuxi/blog-contracts/interactions'
 import { postDetailSchema, postEditorSchema, postSummarySchema } from '@chanyuxi/blog-contracts/posts'
 import { Logger } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
@@ -12,14 +13,16 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 
 import { configureApp } from '@/core/bootstrap/configure-app'
 import { SessionGuard } from '@/modules/auth/session/guard'
-import { ChatService, ChatUnavailableError } from '@/modules/chat/service'
-import * as healthQueries from '@/modules/health/sql/queries'
-import { CommentsService } from '@/modules/interactions/comments/service'
-import { LikesService } from '@/modules/interactions/likes/service'
-import { AuthorPostsService } from '@/modules/posts/author/service'
-import { toEditor, toSummary } from '@/modules/posts/mapper'
-import { PublicPostsService } from '@/modules/posts/public/service'
-import { SiteStatsService } from '@/modules/site-stats/service'
+import { BETTER_AUTH_TOKEN } from '@/modules/auth/tokens'
+import { ChatService, ChatUnavailableError } from '@/modules/chat/services/chat'
+import * as healthQueries from '@/modules/health/repository/sql/queries'
+import { CommentsService } from '@/modules/interactions/services/comments'
+import { PostLikesService } from '@/modules/interactions/services/post-likes'
+import { toPostDetail, toPostEditor, toPostSummary } from '@/modules/posts/mapper'
+import { AuthorPostsService } from '@/modules/posts/services/author'
+import { PublicPostsService } from '@/modules/posts/services/public'
+import { SiteStatsService } from '@/modules/site-stats/services/stats'
+import { UserProfilesService } from '@/modules/user-profiles/services/profile'
 
 import { makeDetail } from '../unit/modules/posts/fixtures'
 
@@ -132,9 +135,9 @@ it('returns 201 for both creating and publishing a draft', async () => {
   const draft = makeDetail({ id: randomUUID() })
 
   signIn(draft.author.id)
-  vi.spyOn(posts, 'create').mockResolvedValueOnce(toEditor(draft))
+  vi.spyOn(posts, 'create').mockResolvedValueOnce(toPostEditor(draft))
   vi.spyOn(posts, 'publish').mockResolvedValueOnce(
-    toSummary({ ...draft, publishedAt: new Date(), status: 'published' }),
+    toPostSummary({ ...draft, publishedAt: new Date(), status: 'published' }),
   )
 
   const created = await request(server)
@@ -157,11 +160,11 @@ it('uses the post UUID for details, comments and likes and keeps the comment ID 
   const server = app.getHttpServer()
   const posts = app.get(PublicPostsService)
   const comments = app.get(CommentsService)
-  const likes = app.get(LikesService)
+  const likes = app.get(PostLikesService)
   const post = makeDetail({ id: postId, publishedAt: new Date(), status: 'published' })
   const commentId = randomUUID()
 
-  vi.spyOn(posts, 'getPublic').mockResolvedValueOnce({ ...toSummary(post), content: [] })
+  vi.spyOn(posts, 'getPublic').mockResolvedValueOnce(toPostDetail(post, []))
   vi.spyOn(comments, 'list').mockResolvedValueOnce({ items: [], nextCursor: null })
   vi.spyOn(comments, 'delete').mockResolvedValueOnce({ id: commentId })
   vi.spyOn(likes, 'like').mockResolvedValueOnce({ likeCount: 1, liked: true })
@@ -172,7 +175,7 @@ it('uses the post UUID for details, comments and likes and keeps the comment ID 
   expect(posts.getPublic).toHaveBeenCalledWith(postId)
 
   await request(server).get(`/api/posts/${postId}/comments?limit=5`).expect(200)
-  expect(comments.list).toHaveBeenCalledWith(postId, { limit: 5 })
+  expect(comments.list).toHaveBeenCalledWith(postId, { limit: 5 }, undefined)
 
   signIn(post.author.id)
   await request(server).put(`/api/posts/${postId}/like`).expect(200)
@@ -184,6 +187,137 @@ it('uses the post UUID for details, comments and likes and keeps the comment ID 
   expect(comments.delete).toHaveBeenCalledWith(post.author.id, postId, commentId)
 })
 
+it('returns viewer-specific likes on both public comment routes and serializes a reply', async () => {
+  const comments = app.get(CommentsService)
+  const server = app.getHttpServer()
+  const path = `/api/posts/${postId}/comments`
+  const rootId = randomUUID()
+  const user = { email: 'author@example.com', id: randomUUID(), name: 'Author' }
+  const author = { avatarUrl: null, displayName: user.name, id: user.id }
+  const reply = {
+    author,
+    body: 'Hello',
+    createdAt: new Date().toISOString(),
+    id: randomUUID(),
+    likeCount: 1,
+    liked: true,
+    replyTo: { author, id: rootId },
+    rootId,
+    updatedAt: new Date().toISOString(),
+  }
+  const root = {
+    ...reply,
+    id: rootId,
+    replies: [reply],
+    repliesNextCursor: null,
+    replyCount: 1,
+    replyTo: null,
+    rootId: null,
+  }
+
+  vi.spyOn(comments, 'listReplies')
+    .mockResolvedValueOnce({ items: [], nextCursor: null })
+    .mockResolvedValueOnce({ items: [reply], nextCursor: null })
+
+  await request(server).get(`${path}/${rootId}/replies`).expect(200)
+  expect(comments.listReplies).toHaveBeenCalledWith(postId, rootId, { limit: 20 }, undefined)
+
+  vi.spyOn(app.get(BETTER_AUTH_TOKEN).api, 'getSession').mockResolvedValue({ user })
+  vi.spyOn(comments, 'list').mockResolvedValueOnce({ items: [root], nextCursor: null })
+  vi.spyOn(comments, 'create').mockResolvedValueOnce(reply)
+
+  const list = await request(server).get(path).expect(200).expect('Cache-Control', 'no-store')
+
+  expect(commentListSchema.parse(list.body.data).items).toEqual([root])
+  expect(comments.list).toHaveBeenCalledWith(postId, { limit: 20 }, user.id)
+
+  const page = await request(server).get(`${path}/${rootId}/replies?limit=1&cursor=next`).expect(200)
+
+  expect(commentReplyListSchema.parse(page.body.data).items).toEqual([reply])
+  expect(comments.listReplies).toHaveBeenLastCalledWith(postId, rootId, { cursor: 'next', limit: 1 }, user.id)
+
+  const created = await request(server).post(path).send({ body: ' Hello ', replyToId: rootId }).expect(201)
+
+  expect(commentSchema.parse(created.body.data)).toEqual(reply)
+  expect(comments.create).toHaveBeenCalledWith(user.id, postId, { body: 'Hello', replyToId: rootId })
+  await request(server).post(path).send({ body: 'Old client', parentId: rootId }).expect(400)
+  await request(server).post(path).send({ body: 'Wrong root', rootId }).expect(400)
+  await request(server).post(path).send({ body: 'Wrong target', replyToId: 'invalid' }).expect(400)
+})
+
+it('likes and unlikes a comment for the signed-in user', async () => {
+  const comments = app.get(CommentsService)
+  const userId = randomUUID()
+  const commentId = randomUUID()
+  const path = `/api/posts/${postId}/comments/${commentId}/like`
+
+  signIn(userId)
+  vi.spyOn(comments, 'setLike')
+    .mockResolvedValueOnce({ likeCount: 2, liked: true })
+    .mockResolvedValueOnce({ likeCount: 1, liked: false })
+
+  const liked = await request(app.getHttpServer()).put(path).expect(200)
+  const removed = await request(app.getHttpServer()).delete(path).expect(200)
+
+  expect(liked.body.data).toEqual({ likeCount: 2, liked: true })
+  expect(removed.body.data).toEqual({ likeCount: 1, liked: false })
+  expect(comments.setLike).toHaveBeenNthCalledWith(1, userId, postId, commentId, true)
+  expect(comments.setLike).toHaveBeenNthCalledWith(2, userId, postId, commentId, false)
+})
+
+it('strips internal fields from nested post data before adding the response envelope', async () => {
+  const post = toPostSummary(makeDetail({ id: postId, publishedAt: new Date(), status: 'published' }))
+  const item = {
+    ...post,
+    author: { ...post.author, email: 'private@example.com' },
+    contentMd: 'Private draft',
+  }
+
+  vi.spyOn(app.get(PublicPostsService), 'listPublished')
+    .mockResolvedValueOnce({ items: [item], nextCursor: null })
+
+  const response = await request(app.getHttpServer()).get('/api/posts').expect(200)
+
+  expect(response.body).toEqual({
+    data: { items: [post], nextCursor: null },
+    meta: { requestId: response.headers['x-request-id'] },
+  })
+})
+
+it('applies the shared profile response schema to the controller', async () => {
+  const id = randomUUID()
+  const profile = {
+    avatarUrl: null,
+    bio: null,
+    displayName: 'Author',
+    isProfileInitialized: false,
+    role: 'user' as const,
+  }
+  const stored = { ...profile, userId: id }
+
+  signIn(id)
+  vi.spyOn(app.get(UserProfilesService), 'getProfile').mockResolvedValueOnce(stored)
+
+  const response = await request(app.getHttpServer()).get('/api/me').expect(200)
+
+  expect(response.body.data).toEqual({ email: 'author@example.com', id, name: 'Author', profile })
+})
+
+it('reports invalid service output as a server error without exposing validation details', async () => {
+  vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {})
+  vi.spyOn(app.get(SiteStatsService), 'getSiteLikes').mockResolvedValueOnce(-1)
+
+  const response = await request(app.getHttpServer())
+    .get('/api/site/likes')
+    .expect(500)
+    .expect('Cache-Control', 'no-store')
+
+  expect(response.body).toEqual({
+    error: { code: ApiErrorCode.InternalError, message: 'Unable to process the request' },
+    meta: { requestId: response.headers['x-request-id'] },
+  })
+})
+
 it('rejects invalid post and comment IDs before querying the database', async () => {
   const server = app.getHttpServer()
 
@@ -192,11 +326,18 @@ it('rejects invalid post and comment IDs before querying the database', async ()
   signIn(randomUUID())
   await request(server).put('/api/posts/hello-world/like').expect(400)
   await request(server).delete(`/api/posts/${postId}/comments/invalid`).expect(400)
+  await request(server).get(`/api/posts/${postId}/comments/invalid/replies`).expect(400)
+  await request(server).put(`/api/posts/${postId}/comments/invalid/like`).expect(400)
+  await request(server).delete(`/api/posts/${postId}/comments/invalid/like`).expect(400)
 })
 
 it('requires a session for likes and comments writes', async () => {
   const server = app.getHttpServer()
 
+  const path = `/api/posts/${postId}/comments/${randomUUID()}/like`
+
+  await request(server).put(path).expect(401)
+  await request(server).delete(path).expect(401)
   await request(server).get(`/api/posts/${postId}/like`).expect(401)
   await request(server).put(`/api/posts/${postId}/like`).expect(401)
   await request(server).delete(`/api/posts/${postId}/like`).expect(401)
@@ -220,6 +361,10 @@ it('validates public interaction queries before querying the database', async ()
   expect(error.fields).toContainEqual(
     expect.objectContaining({ path: 'limit' }),
   )
+
+  await request(app.getHttpServer())
+    .get(`/api/posts/${postId}/comments/${randomUUID()}/replies?cursor=bad`)
+    .expect(400)
 
   const cursorResult = await request(app.getHttpServer())
     .get(`/api/posts/${postId}/comments?cursor=bad`)

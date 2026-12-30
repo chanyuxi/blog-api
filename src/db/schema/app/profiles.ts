@@ -10,8 +10,6 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core'
 
-import { DEFAULT_USER_ROLE } from '@/shared/profiles/roles'
-
 import { authUser } from '../auth'
 
 import { app } from './schema'
@@ -34,7 +32,7 @@ export const profiles = app.table(
     profileCompletedAt: timestamp('profile_completed_at', {
       withTimezone: true,
     }),
-    role: userRole('role').default(DEFAULT_USER_ROLE).notNull(),
+    role: userRole('role').default('user').notNull(),
 
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()

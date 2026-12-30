@@ -1,6 +1,6 @@
 import process from 'node:process'
 
-import { Module } from '@nestjs/common'
+import { Module, StandardSchemaSerializerInterceptor } from '@nestjs/common'
 import { ConfigModule, ConfigService } from '@nestjs/config'
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core'
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler'
@@ -57,7 +57,9 @@ import { UserProfilesModule } from '@/modules/user-profiles/module'
     { provide: APP_GUARD, useExisting: ThrottlerGuard },
     { provide: APP_GUARD, useExisting: SessionGuard },
 
+    // Responses unwind in reverse order. Validate the payload before wrapping it.
     { provide: APP_INTERCEPTOR, useClass: ApiEnvelopeInterceptor },
+    { provide: APP_INTERCEPTOR, useClass: StandardSchemaSerializerInterceptor },
     { provide: APP_FILTER, useClass: ApiExceptionFilter },
   ],
 })

@@ -4,7 +4,7 @@ import type {
   PostSummaryRecord,
 } from '@/modules/posts/interface'
 
-import { MARKDOWN_COMPILER_VERSION } from '@/shared/markdown/compile'
+import { MARKDOWN_COMPILER_VERSION } from '@/modules/posts/rendering/compile'
 
 export const author = { avatarUrl: null, displayName: 'Author', id: 'user-1' }
 export const createdAt = new Date('2026-01-01T00:00:00.000Z')

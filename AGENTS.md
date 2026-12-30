@@ -17,12 +17,37 @@ pnpm start:dev
   relevant docs via https://docs.nestjs.com/llms.txt. Prefer NestJS packages.
 - Omit extensions on relative and `@/` imports. Import shared contracts
   through package exports such as `@chanyuxi/blog-contracts/posts`.
-- Keep feature settings with their modules. Group `src/infra` by capability
-  and `src/shared` by subject.
+- In `src/modules/<feature>/`, register providers in `module.ts` and pair
+  `controllers/<name>.ts` with `services/<name>.ts`, even for one route group.
+  Use `repository/repository.ts` for a single repository. For multiple
+  repositories, use `repository/<name>.ts` and `repository/sql/<name>/`.
+  Keep shared queries in `repository/sql/queries.ts`.
+- Keep feature settings and helpers with their owning modules, including
+  code reused by multiple files within one feature. Keep database defaults
+  with their schemas. Use `src/shared` for code used by distinct features,
+  grouped by subject, and group `src/infra` by capability.
 - Generate new migrations with `pnpm db:generate`. Never edit released SQL
   in `drizzle/`.
 - Cover changed behavior with focused Vitest tests. Mirror `src/` under
   `test/unit/` and put HTTP scenarios in `test/e2e/`.
+
+## Mapping and response serialization
+
+- Shape repository records in `queries.ts` under `repository/sql/` with Drizzle selections,
+  nested objects and `.mapWith()` for driver conversions. Keep dates as
+  `Date` until mapping the response. Avoid pass-through `projection.ts` files.
+- Put pure conversions in the owning feature's `mapper.ts`. Name functions
+  `to<TargetType>` (e.g. `toPostSummary`) and declare the return type.
+  Keep write-specific record assembly in the owning subfeature's `records.ts`.
+- Select response fields explicitly and convert dates to ISO strings.
+  Keep I/O, authorization and orchestration in services. Simple results
+  such as `{ id }` can stay inline.
+- Use `@SerializeOptions({ schema })` on JSON handlers, or on the controller
+  when all handlers share a schema. Reuse response schemas from
+  `@chanyuxi/blog-contracts`. Validate the payload before adding `data` and
+  `meta` by registering `StandardSchemaSerializerInterceptor` after
+  `ApiEnvelopeInterceptor`. Leave NDJSON chat and native Better Auth
+  responses outside this JSON contract.
 
 ## Releases
 

@@ -29,6 +29,20 @@
       "when": 1798553525908,
       "tag": "0003_ambitious_rockslide",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798641305059,
+      "tag": "0004_post_only_entry_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798642315194,
+      "tag": "0005_comment_replies_and_likes",
+      "breakpoints": true
     }
   ]
 }

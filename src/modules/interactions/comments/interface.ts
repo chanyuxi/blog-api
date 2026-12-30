@@ -1,4 +1,5 @@
 import type { commentCursor } from './pagination'
+import type { LikeState } from '@chanyuxi/blog-contracts/interactions'
 
 export interface CommentAuthorRecord {
   avatarUrl: null | string
@@ -10,52 +11,68 @@ export interface CommentCreateInput {
   authorId: string
   body: string
   entryId: string
-  parentId: null | string
+  replyToId: null | string
 }
 
 export type CommentCursor = ReturnType<typeof commentCursor.decode>
 
-export interface CommentRecord {
+export interface CommentRecord extends LikeState {
   author: CommentAuthorRecord
-  authorId: string
   body: string
   createdAt: Date
   deletedAt: Date | null
   entryId: string
   id: string
-  parentId: null | string
+  replyTo: {
+    authorId: string
+    avatarUrl: null | string
+    displayName: null | string
+    id: string
+  } | null
+  rootId: null | string
   updatedAt: Date
 }
 
 export interface CommentsRepositoryPort {
-  /** Insert a root comment or a reply and return its ID. */
-  createComment: (input: CommentCreateInput) => Promise<string>
-
-  /** Accept a reply target only if it is a visible root on this entry. */
-  findActiveRootComment: (
-    entryId: string,
-    commentId: string,
-  ) => Promise<{ id: string } | undefined>
+  createComment: (input: CommentCreateInput) => Promise<'postNotFound' | 'targetNotFound' | CommentRecord>
 
   /** Include deleted comments so repeated deletes can still check ownership. */
   getCommentById: (commentId: string) => Promise<CommentRecord | undefined>
 
-  /** Check that the post is published and has not been soft-deleted. */
   isPublishedPost: (entryId: string) => Promise<boolean>
 
-  /** Load visible replies for the requested roots, oldest first. */
+  /** Return undefined if the requested root is missing, a reply, or hidden. */
   listReplies: (
     entryId: string,
-    parentIds: string[],
+    rootId: string,
+    limit: number,
+    after?: CommentCursor,
+    viewerId?: string,
+  ) => Promise<CommentRecord[] | undefined>
+
+  listReplyPreviews: (
+    entryId: string,
+    rootIds: string[],
+    viewerId?: string,
   ) => Promise<CommentRecord[]>
 
-  /** Load a page of visible roots after the cursor, newest first. */
   listTopLevelComments: (
     entryId: string,
     limit: number,
     after?: CommentCursor,
-  ) => Promise<CommentRecord[]>
+    viewerId?: string,
+  ) => Promise<RootCommentRecord[]>
 
-  /** Hide the comment and its direct replies in the same transaction. */
+  setLike: (
+    entryId: string,
+    commentId: string,
+    userId: string,
+    liked: boolean,
+  ) => Promise<LikeState | undefined>
+
   softDeleteComment: (entryId: string, commentId: string) => Promise<void>
+}
+
+export interface RootCommentRecord extends CommentRecord {
+  replyCount: number
 }

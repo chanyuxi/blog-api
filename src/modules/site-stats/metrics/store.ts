@@ -12,7 +12,7 @@ import {
 
 import { REDIS_CLIENT_TOKEN } from '@/infra/redis/module'
 
-import { SiteStatsRepository } from '../repository'
+import { SiteStatsRepository } from '../repository/repository'
 
 import {
   SITE_METRICS,

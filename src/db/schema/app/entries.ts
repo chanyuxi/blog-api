@@ -9,13 +9,11 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core'
 
-import { DEFAULT_ENTRY_KIND, ENTRY_KINDS } from '@/shared/content/entries'
-
 import { authUser } from '../auth'
 
 import { app } from './schema'
 
-export const entryKind = app.enum('entry_kind', ENTRY_KINDS)
+export const entryKind = app.enum('entry_kind', ['post'])
 export const entryStatus = app.enum('entry_status', POST_STATUSES)
 
 export const entries = app.table(
@@ -35,7 +33,7 @@ export const entries = app.table(
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     description: text('description'),
     id: uuid('id').defaultRandom().primaryKey(),
-    kind: entryKind('kind').default(DEFAULT_ENTRY_KIND).notNull(),
+    kind: entryKind('kind').default('post').notNull(),
 
     lastEditedBy: uuid('last_edited_by').references(() => authUser.id, {
       onDelete: 'set null',

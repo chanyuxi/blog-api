@@ -11,9 +11,9 @@ import {
 import { Reflector } from '@nestjs/core'
 import { fromNodeHeaders } from 'better-auth/node'
 
-import { IS_PUBLIC } from '@/core/http/decorators'
-
 import { BETTER_AUTH_TOKEN } from '../tokens'
+
+import { IS_PUBLIC, OPTIONAL_SESSION } from './decorator'
 
 @Injectable()
 export class SessionGuard implements CanActivate {
@@ -37,13 +37,13 @@ export class SessionGuard implements CanActivate {
       headers: fromNodeHeaders(request.headers),
     })
 
-    if (!session) {
-      throw new UnauthorizedException()
-    }
-
-    const parsed = verifiedUserSchema.safeParse(session.user)
+    const parsed = verifiedUserSchema.safeParse(session?.user)
 
     if (!parsed.success) {
+      if (this.reflector.get<boolean>(OPTIONAL_SESSION, context.getHandler())) {
+        return true
+      }
+
       throw new UnauthorizedException()
     }
 

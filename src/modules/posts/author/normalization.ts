@@ -1,6 +1,6 @@
 import { MAX_POST_TAGS } from '@chanyuxi/blog-contracts/posts'
 
-import { dedupeTagNames } from '@/shared/content/tags'
+import { dedupeTagNames } from '../tags'
 
 export function normalizeDescription(value: null | string | undefined) {
   const description = value?.trim() ?? ''

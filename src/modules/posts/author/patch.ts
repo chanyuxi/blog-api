@@ -1,9 +1,8 @@
 import type { PostEditorRecord, PostUpdatePatch } from '../interface'
 import type { UpdatePostRequest } from '@chanyuxi/blog-contracts/posts'
 
-import { MARKDOWN_COMPILER_VERSION } from '@/shared/markdown/compile'
-
-import { compilePost } from '../render'
+import { MARKDOWN_COMPILER_VERSION } from '../rendering/compile'
+import { compilePost } from '../rendering/render'
 
 import { normalizeDescription, normalizeTags } from './normalization'
 

@@ -4,8 +4,7 @@ import type { Express } from 'express'
 
 import { ConfigService } from '@nestjs/config'
 
-import { requestContext } from '../http/request-context'
-import { originGuard } from '../http/request-origin'
+import { originGuard, requestContext } from '../http/middleware'
 
 import { mountBetterAuth } from './auth-handler'
 import { configureJsonBodyParsers } from './body-parsers'

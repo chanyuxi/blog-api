@@ -11,5 +11,5 @@ export interface AuthEmail {
 }
 
 export interface SessionRequest extends Request {
-  identity: VerifiedUser
+  identity?: VerifiedUser
 }

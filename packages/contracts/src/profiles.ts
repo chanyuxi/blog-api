@@ -23,7 +23,9 @@ export const meProfileSchema = z.object({
   avatarUrl: z.string().nullable(),
   bio: z.string().nullable(),
   displayName: z.string().nullable(),
+  /** False until the user submits the Profile Setup form. */
   isProfileInitialized: z.boolean(),
+  /** App-owned authorization role, never client-editable metadata. */
   role: z.enum(USER_ROLES),
 })
 
@@ -32,6 +34,7 @@ export const meSchema = verifiedUserSchema.extend({
 })
 
 export const profileSetupRequestSchema = z.object({
+  /** Optional base64 image data URL for the new avatar. */
   avatar: z
     .string()
     .startsWith('data:image/')

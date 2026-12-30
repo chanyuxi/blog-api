@@ -1,3 +1,4 @@
+import { commentLikes } from './comment-likes'
 import { entries } from './entries'
 import { entryComments } from './entry-comments'
 import { entryLikes } from './entry-likes'
@@ -6,6 +7,7 @@ import { profiles } from './profiles'
 import { siteCounters, siteMetricsDaily } from './site-metrics'
 import { entryTags, tags } from './tags'
 
+export { commentLikes } from './comment-likes'
 export { entries, entryKind, entryStatus } from './entries'
 export type { Entry, Post } from './entries'
 export { entryComments } from './entry-comments'
@@ -31,6 +33,7 @@ export { entryTags, tags } from './tags'
 export type { EntryTag, Tag } from './tags'
 
 export const appSchema = {
+  commentLikes,
   entries,
   entryComments,
   entryLikes,

@@ -49,7 +49,6 @@ export interface PostCreateInput {
   authorId: string
   contentMd: string
   description: null | string
-  kind: Entry['kind']
   render: PostRenderInput
   tags: string[]
   title: string

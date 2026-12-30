@@ -8,3 +8,13 @@ export const commentCursor = createDateCursor(['createdAt'], {
   invalidMessage: 'The comment cursor is invalid',
   separator: '|',
 })
+
+// A continuation from one thread cannot skip replies in a different thread.
+export function replyCursor(rootId: string) {
+  return createDateCursor(['createdAt'], {
+    base64url: true,
+    idSchema: commentIdSchema,
+    invalidMessage: 'The reply cursor is invalid',
+    separator: `|${rootId}|`,
+  })
+}

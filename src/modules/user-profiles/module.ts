@@ -2,9 +2,9 @@ import { Module } from '@nestjs/common'
 
 import { StorageModule } from '@/infra/storage/module'
 
-import { UserProfilesController } from './controller'
-import { UserProfilesRepository } from './repository'
-import { UserProfilesService } from './service'
+import { UserProfilesController } from './controllers/profile'
+import { UserProfilesRepository } from './repository/repository'
+import { UserProfilesService } from './services/profile'
 
 @Module({
   controllers: [UserProfilesController],
