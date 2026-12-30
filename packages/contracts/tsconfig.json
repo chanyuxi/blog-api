@@ -7,7 +7,9 @@
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "declaration": true,
+    "declarationMap": true,
     "outDir": "./dist",
+    "sourceMap": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },

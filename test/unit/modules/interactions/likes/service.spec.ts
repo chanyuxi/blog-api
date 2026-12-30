@@ -30,6 +30,7 @@ describe('likes service', () => {
       likeCount: 4,
       liked: true,
     })
+
     expect(repository.isPublishedPost).toHaveBeenCalledWith('entry-1')
     expect(repository.addLike).toHaveBeenCalledWith('entry-1', 'user-1')
   })
@@ -45,6 +46,7 @@ describe('likes service', () => {
       likeCount: 3,
       liked: false,
     })
+
     expect(repository.removeLike).toHaveBeenCalledWith('entry-1', 'user-1')
   })
 
@@ -73,6 +75,7 @@ describe('likes service', () => {
       code: ApiErrorCode.NotFound,
       status: 404,
     })
+
     expect(repository.addLike).not.toHaveBeenCalled()
   })
 })

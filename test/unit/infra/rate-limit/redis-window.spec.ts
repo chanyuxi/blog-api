@@ -31,12 +31,14 @@ describe('RedisWindow', () => {
         keys: ['blog:limit:abc'],
       }),
     )
+
     expect(allowed).toEqual({
       isBlocked: false,
       timeToBlockExpire: 0,
       timeToExpire: 59,
       totalHits: 3,
     })
+
     expect(blocked).toMatchObject({
       isBlocked: true,
       timeToExpire: 11,

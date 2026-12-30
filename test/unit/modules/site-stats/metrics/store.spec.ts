@@ -145,6 +145,7 @@ describe('site metrics store', () => {
     expect(repository.applyPending).toHaveBeenCalledWith('likes', [
       { amount: 3, day: '2026-12-26' },
     ])
+
     expect(repository.applyPending).toHaveBeenCalledTimes(1)
   })
 

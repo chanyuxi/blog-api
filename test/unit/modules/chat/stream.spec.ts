@@ -50,6 +50,7 @@ describe('toChatStream', () => {
       { content: ' world', type: 'delta' },
       { type: 'done' },
     ])
+
     expect(abort).toHaveBeenCalled()
   })
 

@@ -33,6 +33,7 @@ function signIn(userId: string) {
       id: userId,
       name: 'Author',
     }
+
     return true
   })
 }
@@ -100,6 +101,7 @@ it('reports readiness separately from liveness when PostgreSQL fails', async () 
 
   expect(apiErrorResponseSchema.parse(failed.body).error.code)
     .toBe(ApiErrorCode.ServiceUnavailable)
+
   await request(server).get('/api/health/live').expect(200)
 })
 
@@ -139,6 +141,7 @@ it('returns 201 for both creating and publishing a draft', async () => {
     .post('/api/me/posts')
     .send({ title: draft.title })
     .expect(201)
+
   expect(postEditorSchema.strict().parse(created.body.data)).toMatchObject({ id: draft.id, status: 'draft' })
   expect(posts.create).toHaveBeenCalledWith(draft.author.id, { title: draft.title })
 
@@ -146,6 +149,7 @@ it('returns 201 for both creating and publishing a draft', async () => {
     .post(`/api/me/posts/${draft.id}/publish`)
     .send({ version: draft.version })
     .expect(201)
+
   expect(postSummarySchema.strict().parse(published.body.data)).toMatchObject({ id: draft.id, status: 'published' })
 })
 
@@ -176,6 +180,7 @@ it('uses the post UUID for details, comments and likes and keeps the comment ID 
   await request(server)
     .delete(`/api/posts/${postId.toUpperCase()}/comments/${commentId}`)
     .expect(200)
+
   expect(comments.delete).toHaveBeenCalledWith(post.author.id, postId, commentId)
 })
 
@@ -199,6 +204,7 @@ it('requires a session for likes and comments writes', async () => {
     .post(`/api/posts/${postId}/comments`)
     .send({ body: 'Hello' })
     .expect(401)
+
   await request(server)
     .delete(`/api/posts/${postId}/comments/${randomUUID()}`)
     .expect(401)
@@ -235,9 +241,11 @@ it('returns 201 and the updated totals for site counter increments', async () =>
     .post('/api/site/likes')
     .send({ increment: 2 })
     .expect(201)
+
   expect(likes.body.data).toEqual({ likes: 12 })
 
   const views = await request(server).post('/api/site/views').expect(201)
+
   expect(views.body.data).toEqual({ views: 34 })
 })
 

@@ -83,6 +83,7 @@ describe('environment configuration', () => {
     }
 
     expect(envSchema.parse(dual)).toMatchObject(dual)
+
     for (const override of [
       { BETTER_AUTH_SECONDARY_URL: 'http://api.chanyuxi.top' },
       { BETTER_AUTH_SECONDARY_URL: 'https://*.chanyuxi.top' },

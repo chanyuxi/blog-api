@@ -11,9 +11,11 @@ it('coerces pagination and reports invalid fields without the input value', () =
     limit: 8,
     search: '',
   })
+
   expect(
     pipe.transform({ cursor: 'next-page', limit: '8' }, { type: 'query' }),
   ).toMatchObject({ cursor: 'next-page', limit: 8 })
+
   expect(() =>
     pipe.transform({ limit: '0' }, { type: 'query' }),
   ).toThrowError(

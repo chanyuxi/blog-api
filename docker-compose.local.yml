@@ -30,5 +30,20 @@ services:
       timeout: 3s
       retries: 15
 
+  pgadmin:
+    container_name: blog-local-pgadmin-dev
+    image: dpage/pgadmin4:9.20
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:?Set PGADMIN_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5050:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
-  postgres_data:
+  postgres_data: {}
+  pgadmin_data: {}

@@ -18,6 +18,7 @@ describe('date cursors', () => {
       id: id.toUpperCase(),
       publishedAt: new Date(published),
     })
+
     expect(publishedCursor.encode(decoded)).toBe(value)
   })
 

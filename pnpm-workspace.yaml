@@ -15,3 +15,7 @@ overrides:
 allowBuilds:
   '@scarf/scarf': false
   esbuild: true
+
+minimumReleaseAgeExclude:
+  - '@chanyuxi/eslint-waltz@1.6.1'
+  - '@vitest/eslint-plugin@1.6.30'

@@ -76,6 +76,7 @@ describe('comments service', () => {
       parentId: null,
       updatedAt: updatedAt.toISOString(),
     })
+
     expect(profiles.getRole).not.toHaveBeenCalled()
     expect(repository.isPublishedPost).toHaveBeenCalledWith('entry-1')
     expect(repository.createComment).toHaveBeenCalledWith({
@@ -92,6 +93,7 @@ describe('comments service', () => {
     vi.mocked(repository.findActiveRootComment).mockResolvedValue({
       id: 'comment-1',
     })
+
     vi.mocked(repository.createComment).mockResolvedValue('comment-2')
     vi.mocked(repository.getCommentById).mockResolvedValue(
       makeComment({ id: 'comment-2', parentId: 'comment-1' }),
@@ -126,6 +128,7 @@ describe('comments service', () => {
       fields: [{ code: ApiErrorCode.NotFound, path: 'parentId' }],
       status: 400,
     })
+
     expect(repository.createComment).not.toHaveBeenCalled()
   })
 
@@ -139,6 +142,7 @@ describe('comments service', () => {
     await expect(
       service.delete('user-1', 'entry-1', 'comment-1'),
     ).resolves.toEqual({ id: 'comment-1' })
+
     expect(repository.softDeleteComment).toHaveBeenCalledWith(
       'entry-1',
       'comment-1',
@@ -152,6 +156,7 @@ describe('comments service', () => {
     vi.mocked(repository.getCommentById).mockResolvedValue(
       makeComment({ authorId: 'user-2' }),
     )
+
     vi.mocked(profiles.getRole).mockResolvedValue('admin')
 
     const service = createService(repository, profiles)
@@ -159,6 +164,7 @@ describe('comments service', () => {
     await expect(
       service.delete('user-1', 'entry-1', 'comment-1'),
     ).resolves.toEqual({ id: 'comment-1' })
+
     expect(repository.softDeleteComment).toHaveBeenCalled()
   })
 
@@ -169,6 +175,7 @@ describe('comments service', () => {
     vi.mocked(repository.getCommentById).mockResolvedValue(
       makeComment({ authorId: 'user-2' }),
     )
+
     vi.mocked(profiles.getRole).mockResolvedValue('user')
 
     const service = createService(repository, profiles)
@@ -179,6 +186,7 @@ describe('comments service', () => {
       code: ApiErrorCode.Forbidden,
       status: 403,
     })
+
     expect(repository.softDeleteComment).not.toHaveBeenCalled()
   })
 
@@ -194,6 +202,7 @@ describe('comments service', () => {
     await expect(
       service.delete('user-1', 'entry-1', 'comment-1'),
     ).resolves.toEqual({ id: 'comment-1' })
+
     expect(repository.softDeleteComment).not.toHaveBeenCalled()
   })
 
@@ -212,6 +221,7 @@ describe('comments service', () => {
       code: ApiErrorCode.NotFound,
       status: 404,
     })
+
     expect(repository.softDeleteComment).not.toHaveBeenCalled()
   })
 
@@ -234,6 +244,7 @@ describe('comments service', () => {
       second,
       first,
     ])
+
     vi.mocked(repository.listReplies).mockResolvedValue([
       makeComment({
         body: 'Reply',
@@ -250,6 +261,7 @@ describe('comments service', () => {
     expect(result.items[0]?.replies.map(reply => reply.id)).toEqual([
       '00000000-0000-4000-8000-000000000004',
     ])
+
     expect(repository.listReplies).toHaveBeenCalledWith('entry-1', [third.id, second.id])
     const legacyCursor = Buffer.from(`${second.createdAt.toISOString()}|${second.id}`).toString('base64url')
 
@@ -272,6 +284,7 @@ describe('comments service', () => {
 
     await expect(createService(repository).list('entry-1', { limit: 2 }))
       .resolves.toEqual({ items: [], nextCursor: null })
+
     expect(repository.listReplies).not.toHaveBeenCalled()
   })
 
@@ -286,6 +299,7 @@ describe('comments service', () => {
       code: ApiErrorCode.InvalidRequest,
       status: 400,
     })
+
     expect(repository.isPublishedPost).not.toHaveBeenCalled()
     expect(repository.listTopLevelComments).not.toHaveBeenCalled()
   })

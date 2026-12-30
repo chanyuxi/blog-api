@@ -34,6 +34,7 @@ describe('author post creation', () => {
         title: 'Hello world',
       }),
     )
+
     expect(repository.getById).toHaveBeenCalledWith(draft.id)
     expect(result.id).toBe(draft.id)
   })
@@ -71,6 +72,7 @@ describe('author post creation', () => {
 
     await expect(service.create('user-1', { title: 'Hello' }))
       .rejects.toBe(failure)
+
     expect(repository.create).toHaveBeenCalledTimes(1)
   })
 })

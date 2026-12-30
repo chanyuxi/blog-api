@@ -69,6 +69,7 @@ describe('compileMarkdown', () => {
     expect(nodes.some(node => node.properties.onclick !== undefined)).toBe(
       false,
     )
+
     expect(nodes.some(node => node.tag === 'md-poetry')).toBe(false)
     expect(
       nodes.some(node =>
@@ -84,6 +85,7 @@ describe('compileMarkdown', () => {
 
     expect(nodes.find(node => node.tag === 'h2')?.properties.className)
       .toContain('border-hairline')
+
     expect(nodes.find(node => node.tag === 'ul')?.properties.className)
       .toBe('mt-4 space-y-2')
   })

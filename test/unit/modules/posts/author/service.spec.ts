@@ -55,6 +55,7 @@ describe('author posts service', () => {
     await expect(
       service.update('user-1', 'post-1', { title: 'New', version: 1 }),
     ).rejects.toMatchObject({ code: ApiErrorCode.VersionConflict, status: 409 })
+
     expect(repository.update).not.toHaveBeenCalled()
   })
 
@@ -81,6 +82,7 @@ describe('author posts service', () => {
       },
       'user-1',
     )
+
     expect(result.version).toBe(2)
     expect(result.id).toBe('post-1')
     expect(result.title).toBe('New')
@@ -110,6 +112,7 @@ describe('author posts service', () => {
     vi.mocked(repository.getById).mockResolvedValue(
       makeDetail({ author: { ...author, id: 'user-2' } }),
     )
+
     vi.mocked(profiles.getRole).mockResolvedValue('user')
 
     const service = createService(repository, profiles)
@@ -126,6 +129,7 @@ describe('author posts service', () => {
     vi.mocked(repository.getById).mockResolvedValue(
       makeDetail({ author: { ...author, id: 'user-2' } }),
     )
+
     vi.mocked(profiles.getRole).mockResolvedValue('admin')
     vi.mocked(repository.update).mockResolvedValue(makePost({ version: 2 }))
 
@@ -159,6 +163,7 @@ describe('author posts service', () => {
     await expect(
       createService(repository).publish('user-1', 'post-1', 1),
     ).rejects.toMatchObject({ code: ApiErrorCode.VersionConflict, status: 409 })
+
     expect(repository.publish).not.toHaveBeenCalled()
   })
 
@@ -184,6 +189,7 @@ describe('author posts service', () => {
       expect.any(Date),
       'user-1',
     )
+
     expect(result.status).toBe('published')
   })
 
@@ -206,6 +212,7 @@ describe('author posts service', () => {
     vi.mocked(repository.getById).mockResolvedValue(
       makeDetail({ commentCount: 4, likeCount: 8, tags: ['Old'] }),
     )
+
     vi.mocked(repository.update).mockResolvedValue(makePost({ version: 2 }))
 
     const result = await createService(repository).update('user-1', 'post-1', {
@@ -220,6 +227,7 @@ describe('author posts service', () => {
       tags: ['New'],
       version: 2,
     })
+
     expect(repository.getById).toHaveBeenCalledTimes(1)
   })
 
@@ -233,6 +241,7 @@ describe('author posts service', () => {
     await expect(
       createService(repository, profiles).delete('user-2', 'post-1'),
     ).rejects.toMatchObject({ code: ApiErrorCode.Forbidden, status: 403 })
+
     expect(repository.delete).not.toHaveBeenCalled()
   })
 
@@ -246,6 +255,7 @@ describe('author posts service', () => {
       code: ApiErrorCode.InvalidRequest,
       status: 400,
     })
+
     expect(repository.listByAuthor).not.toHaveBeenCalled()
   })
 
@@ -266,6 +276,7 @@ describe('author posts service', () => {
       id: summary.id,
       updatedAt,
     })
+
     expect(result.items[0]?.id).toBe(summary.id)
     expect(result.nextCursor).toBeNull()
   })

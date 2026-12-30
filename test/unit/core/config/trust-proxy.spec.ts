@@ -12,6 +12,7 @@ describe('trust proxy configuration', () => {
       'loopback',
       '10.0.0.1',
     ])
+
     expect(trustProxySchema.parse('127.0.0.1')).toEqual(['127.0.0.1'])
     expect(trustProxySchema.parse('10.0.0.0/8')).toEqual(['10.0.0.0/8'])
   })

@@ -48,6 +48,7 @@ export function toChatStream(
             'AI stream failed',
             error instanceof Error ? error.stack : undefined,
           )
+
           send({ type: 'error' })
         }
       }

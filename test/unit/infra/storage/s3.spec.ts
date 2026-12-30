@@ -48,6 +48,7 @@ describe('S3 public storage', () => {
       key,
       url: 'https://storage.example.com/avatars/user-1/avatar.png',
     })
+
     expect(send).toHaveBeenCalledWith(expect.any(PutObjectCommand))
     expect(send.mock.calls[0]?.[0].input).toMatchObject({
       Body: bytes,

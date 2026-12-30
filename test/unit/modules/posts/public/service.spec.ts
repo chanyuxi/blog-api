@@ -74,6 +74,7 @@ describe('public posts service', () => {
       { createdAt: updatedAt, id: other.id, publishedAt: updatedAt },
       'hello',
     )
+
     expect(result.items.map(item => item.id)).toEqual([summary.id])
     expect(result.nextCursor).toBe(
       `${updatedAt.toISOString()}_${createdAt.toISOString()}_${summary.id}`,
@@ -90,6 +91,7 @@ describe('public posts service', () => {
       code: ApiErrorCode.InvalidRequest,
       status: 400,
     })
+
     expect(repository.listPublished).not.toHaveBeenCalled()
   })
 
@@ -99,6 +101,7 @@ describe('public posts service', () => {
     await expect(
       new PublicPostsService(repository).getPublic('missing'),
     ).rejects.toMatchObject({ code: ApiErrorCode.NotFound, status: 404 })
+
     expect(repository.updateCompiled).not.toHaveBeenCalled()
   })
 

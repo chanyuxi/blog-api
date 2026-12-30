@@ -17,6 +17,7 @@ export function createAllowedOrigins(
   secondaryUrl?: string,
 ): ReadonlySet<string> {
   const allowed = new Set([...origins, betterAuthUrl])
+
   if (secondaryUrl) {
     allowed.add(secondaryUrl)
   }

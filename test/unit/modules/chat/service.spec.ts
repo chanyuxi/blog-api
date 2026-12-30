@@ -81,6 +81,7 @@ describe('chat service', () => {
       model: 'test-model',
       stream: true,
     })
+
     expect(request?.messages[0]).toMatchObject({ role: 'system' })
     expect(request?.messages[1]).toEqual({ content: 'Hi', role: 'user' })
     expect(options?.signal).toBeInstanceOf(AbortSignal)

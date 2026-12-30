@@ -1,7 +1,7 @@
 {
   "name": "@chanyuxi/blog-contracts",
   "type": "module",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Public API schemas and types for the Chanyuxi blog",
   "author": "chanyuxi",
   "license": "UNLICENSED",
@@ -53,10 +53,12 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "src"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch",
     "prepack": "pnpm run build",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },

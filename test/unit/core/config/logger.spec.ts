@@ -52,6 +52,7 @@ describe('HTTP logger', () => {
       password: 'secret',
       token: 'secret',
     })
+
     logger.error({ err: { message: 'secret' } })
 
     expect(records[0]).toEqual(expect.objectContaining({
@@ -61,6 +62,7 @@ describe('HTTP logger', () => {
       password: '[Redacted]',
       token: '[Redacted]',
     }))
+
     expect(records[1]).toMatchObject({ err: { type: 'UnknownError' } })
   })
 })

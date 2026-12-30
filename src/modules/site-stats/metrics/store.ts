@@ -124,6 +124,7 @@ implements OnApplicationShutdown, OnModuleInit, SiteMetricsStorePort {
     this.timer = setInterval(() => {
       void this.flush()
     }, SITE_METRICS_FLUSH_INTERVAL_MS)
+
     this.timer.unref()
   }
 

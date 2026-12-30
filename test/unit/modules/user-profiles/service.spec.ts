@@ -68,6 +68,7 @@ describe('user profile service', () => {
       isProfileInitialized: false,
       role: 'user',
     })
+
     expect(repository.getByUserId).toHaveBeenCalledWith('user-1')
     expect(repository.updateByUserId).not.toHaveBeenCalled()
   })
@@ -108,6 +109,7 @@ describe('user profile service', () => {
       fields: [{ code: ApiErrorCode.ServiceUnavailable, path: 'avatar' }],
       status: 503,
     })
+
     expect(repository.updateByUserId).not.toHaveBeenCalled()
   })
 
@@ -130,9 +132,11 @@ describe('user profile service', () => {
       expect.any(Uint8Array),
       'image/png',
     )
+
     expect(repository.isAvatarUrlUsed).toHaveBeenCalledWith(
       'https://storage.example/avatars/old.png',
     )
+
     expect(storage.remove).toHaveBeenCalledWith(
       'https://storage.example/avatars/old.png',
     )
@@ -165,6 +169,7 @@ describe('user profile service', () => {
     await expect(
       service.completeSetup('user-1', { avatar, bio: 'Bio' }),
     ).rejects.toThrow('database down')
+
     expect(storage.remove).toHaveBeenCalledWith(
       'https://storage.example/avatars/user-1/hash.png',
     )

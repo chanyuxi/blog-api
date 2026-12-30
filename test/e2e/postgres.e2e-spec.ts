@@ -39,6 +39,7 @@ describe.skipIf(!connectionString)('PostgreSQL migrations', () => {
           { email: 'owner@example.com', id: existingId, name: 'Login' },
           { email: 'reader@example.com', id: missingId, name: ' Reader ' },
         ])
+
         await db.insert(profiles).values({
           bio: 'Existing bio',
           displayName: 'Chosen name',
@@ -70,6 +71,7 @@ describe.skipIf(!connectionString)('PostgreSQL migrations', () => {
       profileCompletedAt: new Date('2026-01-01'),
       role: 'owner',
     }])
+
     expect(await selectProfile(db, missingId)).toMatchObject([{
       displayName: 'Reader',
       profileCompletedAt: null,
@@ -88,6 +90,7 @@ describe.skipIf(!connectionString)('PostgreSQL migrations', () => {
       profileCompletedAt: null,
       role: 'user',
     }])
+
     await db.delete(authUser).where(eq(authUser.id, id))
     expect(await selectProfile(db, id)).toEqual([])
   })
@@ -99,6 +102,7 @@ describe.skipIf(!connectionString)('PostgreSQL migrations', () => {
       'INSERT INTO auth."user" (email, name) VALUES ($1, $2)',
       ['blocked@example.com', 'Blocked'],
     )).rejects.toMatchObject({ code: '23514', table: 'profiles' })
+
     await client.query('ROLLBACK TO registration')
     const users = await db.select().from(authUser).where(eq(authUser.email, 'blocked@example.com'))
 
@@ -115,6 +119,7 @@ describe.skipIf(!connectionString)('PostgreSQL migrations', () => {
       { ...post, id, publishedAt: new Date(), status: 'published' },
       { ...post, id: draftId },
     ])
+
     expect(await posts.getDetailById(id)).toMatchObject({ id, status: 'published' })
     expect(await isPublishedPost(db, id)).toBe(true)
     expect(await isPublishedPost(db, draftId)).toBe(false)
@@ -168,13 +173,16 @@ describe.skipIf(!connectionString)('PostgreSQL migrations', () => {
       (cursor?: string) => comments.list(first, { cursor, limit: 1 }),
     ]) {
       const page1 = await list()
+
       expect(page1.nextCursor).toBeTruthy()
       const page2 = await list(page1.nextCursor ?? undefined)
+
       expect(page2.nextCursor).toBeTruthy()
       const page3 = await list(page2.nextCursor ?? undefined)
 
       expect([page1, page2, page3].flatMap(page => page.items.map(item => item.id)))
         .toEqual([first, second, third])
+
       expect(page3.nextCursor).toBeNull()
     }
   })
@@ -191,6 +199,7 @@ describe.skipIf(!connectionString)('PostgreSQL migrations', () => {
       { ...post, id: anchor, updatedAt: new Date('2026-01-02') },
       { ...post, id: older, updatedAt: new Date('2026-01-01') },
     ])
+
     const { nextCursor } = await service.listMine(authorId, 1)
 
     expect(nextCursor).toBeTruthy()
