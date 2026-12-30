@@ -15,6 +15,7 @@ import { configureSecurity } from './security'
 export function configureApp(app: NestExpressApplication) {
   const config = app.get<ConfigService<AppConfig, true>>(ConfigService)
   const http: Express = app.getHttpAdapter().getInstance()
+
   const origins = config.get('CORS_ORIGINS', { infer: true })
   const allowedOrigins = createAllowedOrigins(
     origins,

@@ -36,6 +36,8 @@ pnpm start:dev
   descriptions. Preserve headings, commit hashes, and dependency entries.
 - Production Compose and Caddy live on the server. Keep `scripts/migrate.mjs`
   and `drizzle/` in the runtime image for pre-deployment migrations.
+- After a successful Publish, `prune-tags` keeps the 10 most recent Docker Hub
+  `sha-<commit>` tags including the current release, while deployment uses the digest.
 - Match `TRUST_PROXY` to the proxy network. Keep buffering off for NDJSON
   chat streams.
 

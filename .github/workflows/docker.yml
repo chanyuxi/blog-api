@@ -43,8 +43,10 @@ jobs:
           push: true
           tags: docker.io/${{ vars.DOCKERHUB_NAMESPACE }}/blog-api:sha-${{ github.sha }}
           labels: org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: |
+            type=gha
+            type=gha,scope=blog-api-min
+          cache-to: type=gha,mode=min,scope=blog-api-min,ignore-error=true
       - name: Record the image digest
         env:
           DIGEST: ${{ steps.publish.outputs.digest }}
@@ -83,3 +85,86 @@ jobs:
             -o UserKnownHostsFile="$hosts" -o StrictHostKeyChecking=yes \
             "$DEPLOY_USER@$DEPLOY_HOST" deploy
       - run: curl -fsS --retry 3 --max-time 15 https://110.40.228.75/api/health/ready
+
+  prune-tags:
+    needs: [image, deploy]
+    if: ${{ !cancelled() && needs.image.result == 'success' && (needs.deploy.result == 'success' || needs.deploy.result == 'skipped') }}
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions: {}
+    steps:
+      - name: Keep the current release and nine other recent SHA tags
+        shell: bash
+        env:
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+          DOCKERHUB_NAMESPACE: ${{ vars.DOCKERHUB_NAMESPACE }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo '### Docker Hub tag cleanup' >> "$GITHUB_STEP_SUMMARY"
+          trap 'echo "Login or tag validation failed. No tags deleted." >> "$GITHUB_STEP_SUMMARY"' ERR
+          jwt=$(jq -n --arg username "$DOCKERHUB_USERNAME" --arg password "$DOCKERHUB_TOKEN" \
+            '{username: $username, password: $password}' |
+            curl -fsS --max-time 20 -H 'Content-Type: application/json' \
+              --data-binary @- https://hub.docker.com/v2/users/login/ |
+            jq -er '.token | select(type == "string" and test("^[A-Za-z0-9._-]+$"))')
+          echo "::add-mask::$jwt"
+
+          tags="https://hub.docker.com/v2/repositories/$DOCKERHUB_NAMESPACE/blog-api/tags"
+          url="$tags?page_size=100"
+          pages="$RUNNER_TEMP/blog-api-tags.jsonl"
+          : > "$pages"
+          while [[ -n $url ]]; do
+            [[ $url == "$tags?"* || $url == "$tags/?"* ]]
+            page=$(curl -fsS --max-time 20 -H "Authorization: Bearer $jwt" "$url")
+            url=$(jq -er '
+              if (.results | type == "array") and has("next") and
+                 (.next == null or (.next | type == "string" and length > 0))
+              then .next // "" else error("Invalid tag page") end
+            ' <<< "$page")
+            printf '%s\n' "$page" >> "$pages"
+          done
+
+          # Fail closed if pagination missed tags or the new tag is not visible yet.
+          plan=$(jq -es --arg current "sha-$GITHUB_SHA" '
+            .[0].count as $count
+            | if all(.[]; .count == $count) then [.[].results[]] else error("Tag count changed") end
+            | if length != $count or (unique_by(.name) | length) != $count or
+                 any(.[]; .name | type != "string" or length == 0)
+              then error("Incomplete tag list") else . end
+            | map(select(.name | length == 44 and test("^sha-[0-9a-f]{40}$")))
+            | if any(.name == $current) then . else error("Missing release tag") end
+            | if all(.[]; .last_updated | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"))
+              then . else error("Invalid tag timestamp") end
+            | sort_by(.name == $current, (.last_updated | rtrimstr("Z")), .name)
+            | reverse | map(.name)
+            | {keep: .[:10], delete: .[10:]}
+          ' "$pages")
+          trap - ERR
+          jq -r '"Kept (\(.keep | length))", (.keep[] | "- " + .)' <<< "$plan" >> "$GITHUB_STEP_SUMMARY"
+
+          deleted=0
+          failed=0
+          while read -r tag; do
+            status=$(curl -s --max-time 15 -o /dev/null -w '%{http_code}' -X DELETE \
+              -H "Authorization: Bearer $jwt" "$tags/$tag/") || status=000
+            case "$status" in
+              2??|404)
+                echo "- Removed $tag (HTTP $status)"
+                deleted=$((deleted + 1))
+                ;;
+              *)
+                echo "- Failed $tag (HTTP $status)"
+                failed=$((failed + 1))
+                if [[ $status == 403 ]]; then
+                  echo 'Stopped. DOCKERHUB_TOKEN may lack Delete permission. Set the Docker Hub PAT to Read, Write, Delete and update the production environment secret.'
+                  break
+                fi
+                ;;
+            esac
+          done < <(jq -r '.delete[]' <<< "$plan") >> "$GITHUB_STEP_SUMMARY"
+          skipped=$(( $(jq '.delete | length' <<< "$plan") - deleted - failed ))
+          echo "Removed $deleted, failed $failed, skipped $skipped." >> "$GITHUB_STEP_SUMMARY"
+          (( failed == 0 ))
