@@ -1,13 +1,32 @@
 # Changelog
 
-## 0.1.1 - 2026-12-27
+## 0.2.0
 
-### Added
+### Minor Changes
 
-- Docker deployment: Caddy TLS, PostgreSQL, Redis, and migrations.
+- f7a2f4d: Remove the 100-post limit per author.
+- f7a2f4d: Replace post slugs with UUIDs. Export slug mappings before migration `0002` drops slugs without redirects.
 
-### Changed
+  Create profiles at sign-up and backfill missing ones.
+- 7022b1b: Add likes, comments, and one level of replies. Include counts on posts.
+- f7a2f4d: Return `201 Created` for post creation, publishing, site likes, views, and NDJSON chat.
+- eca930d: Use `ApiErrorCode` from `@chanyuxi/blog-contracts/api`.
+  Stale edits return `VERSION_CONFLICT`.
+  For `INVALID_REQUEST` on replies, check `error.fields` for `parentId`.
 
-- Login sessions and email links now work on both domains.
-- API validation reads the local contracts package.
-- Site and API share one HTTPS IP origin until ICP filing clears.
+### Patch Changes
+
+- f7a2f4d: Fix skipped posts and comments when timestamps differ by microseconds.
+
+  Export shared cursor schemas from `@chanyuxi/blog-contracts/pagination`.
+- d37cc0d: Require SMTP only for verification and password reset emails.
+- Updated dependencies [a245081]
+- Updated dependencies [f7a2f4d]
+- Updated dependencies [f7a2f4d]
+  - @chanyuxi/blog-contracts@0.4.0
+
+## 0.1.1
+
+### Minor Changes
+
+- 4cfd30c: Initialize blog-api with Docker deployment

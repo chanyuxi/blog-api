@@ -30,6 +30,10 @@ pnpm start:dev
   deployment changes.
 - Run `pnpm changeset` for user-facing changes. Generate changelog entries
   with `pnpm changeset:version`.
+- Keep each changeset and changelog entry brief. Aim for one short sentence
+  per change. Include essential migration steps for breaking changes.
+- Keep the default Changesets format in both changelogs. Edit only the
+  descriptions. Preserve headings, commit hashes, and dependency entries.
 - Production Compose and Caddy live on the server. Keep `scripts/migrate.mjs`
   and `drizzle/` in the runtime image for pre-deployment migrations.
 - Match `TRUST_PROXY` to the proxy network. Keep buffering off for NDJSON
