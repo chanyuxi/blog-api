@@ -1,16 +1,22 @@
 import type { PostEditorRecord, PostUpdatePatch } from '../interface'
 import type { UpdatePostRequest } from '@chanyuxi/blog-contracts/posts'
 
+import { hashtagKey } from '@chanyuxi/blog-contracts/posts'
+
 import { MARKDOWN_COMPILER_VERSION } from '../rendering/compile'
 import { compilePost } from '../rendering/render'
 
-import { normalizeDescription, normalizeTags } from './normalization'
+import { normalizeDescription, normalizeHashtags } from './normalization'
 
 export async function buildPatch(
   post: PostEditorRecord,
   request: UpdatePostRequest,
 ): Promise<PostUpdatePatch> {
   const patch: PostUpdatePatch = {}
+
+  if (request.categoryId !== undefined && request.categoryId !== (post.category?.id ?? null)) {
+    patch.categoryId = request.categoryId
+  }
 
   if (request.title !== undefined && request.title !== post.title) {
     patch.title = request.title
@@ -24,11 +30,11 @@ export async function buildPatch(
     }
   }
 
-  if (request.tags !== undefined) {
-    const tags = normalizeTags(request.tags)
+  if (request.hashtags !== undefined) {
+    const hashtags = normalizeHashtags(request.hashtags)
 
-    if (!sameTags(tags, post.tags)) {
-      patch.tags = tags
+    if (!hasSameHashtags(hashtags, post.hashtags)) {
+      patch.hashtags = hashtags
     }
   }
 
@@ -44,9 +50,9 @@ export async function buildPatch(
   return patch
 }
 
-function sameTags(left: string[], right: string[]) {
+function hasSameHashtags(left: string[], right: string[]) {
   return (
     left.length === right.length
-    && left.every((value, index) => value === right[index])
+    && left.every((value, index) => hashtagKey(value) === hashtagKey(right[index]!))
   )
 }

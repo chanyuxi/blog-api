@@ -1,20 +1,50 @@
-import type { PostAuthorListCursor, PostPublishedListCursor } from '../../interface'
-import type { Database, Transaction } from '@/db'
+import type {
+  PostAuthorListCursor,
+  PostFilters,
+  PostPublishedListCursor,
+} from '../../interface'
+import type { Database, DatabaseExecutor, Transaction } from '@/db'
 import type { SQL } from 'drizzle-orm'
 
-import { and, eq, ilike, isNull, or, sql } from 'drizzle-orm'
+import { hashtagKey } from '@chanyuxi/blog-contracts/posts'
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNull,
+  like,
+  or,
+  sql,
+} from 'drizzle-orm'
 
-import { entries, entryRenders, profiles } from '@/db/schema/app'
+import {
+  categories,
+  entries,
+  entryRenders,
+  hashtags,
+  profiles,
+} from '@/db/schema/app'
 import { descendingPage } from '@/shared/pagination/condition'
 
 import { authorCursor, publishedCursor } from '../../pagination'
 
-const tagNamesSql = sql<string[]>`coalesce((
+const hashtagNamesSql = sql<string[]>`coalesce((
   select array_agg(t.name order by et.position)
-  from app.entry_tags et
-  inner join app.tags t on t.id = et.tag_id
+  from app.entry_hashtags et
+  inner join app.hashtags t on t.id = et.hashtag_id
   where et.entry_id = ${entries.id}
 ), '{}')`
+
+const categoryColumns = {
+  id: categories.id,
+  // eslint-disable-next-line perfectionist/sort-objects -- Drizzle checks the first column for a missing LEFT JOIN row.
+  description: categories.description,
+  name: categories.name,
+  slug: categories.slug,
+}
 
 const summaryColumns = {
   author: {
@@ -22,6 +52,10 @@ const summaryColumns = {
     displayName: profiles.displayName,
     id: entries.authorId,
   },
+  boostCount: sql`case when ${entries.status} = 'published' then (
+    select count(*) from app.entry_boosts b where b.entry_id = ${entries.id}
+  ) else 0 end`.mapWith(Number),
+  category: categoryColumns,
 
   // Interaction totals are derived independently from their tables so the
   // entry row and its editor version are never touched by likes or comments.
@@ -31,6 +65,7 @@ const summaryColumns = {
   )`.mapWith(Number),
   createdAt: entries.createdAt,
   description: entries.description,
+  hashtags: hashtagNamesSql,
   id: entries.id,
   likeCount: sql`(
     select count(*) from app.entry_likes el
@@ -38,7 +73,6 @@ const summaryColumns = {
   )`.mapWith(Number),
   publishedAt: entries.publishedAt,
   status: entries.status,
-  tags: tagNamesSql,
   title: entries.title,
   updatedAt: entries.updatedAt,
 }
@@ -65,6 +99,16 @@ export function matchesVersion(id: string, expectedVersion: number) {
   )
 }
 
+export async function selectActiveCategory(tx: Transaction, id: string) {
+  const [category] = await tx
+    .select(categoryColumns)
+    .from(categories)
+    .where(and(eq(categories.id, id), eq(categories.isActive, true)))
+    .for('share')
+
+  return category
+}
+
 export function selectByAuthor(
   db: Database,
   authorId: string,
@@ -76,6 +120,7 @@ export function selectByAuthor(
   return db
     .select(summaryColumns)
     .from(entries)
+    .leftJoin(categories, eq(entries.categoryId, categories.id))
     .leftJoin(profiles, eq(entries.authorId, profiles.userId))
     .where(
       and(
@@ -89,15 +134,25 @@ export function selectByAuthor(
     .limit(limit)
 }
 
-export function selectDetail(db: Database, id: string) {
+export function selectCategories(db: Database) {
+  return db
+    .select(categoryColumns)
+    .from(categories)
+    .where(eq(categories.isActive, true))
+    .orderBy(asc(categories.position), asc(categories.slug))
+}
+
+export function selectDetail(db: DatabaseExecutor, id: string) {
   return db
     .select(detailColumns)
     .from(entries)
+    .leftJoin(categories, eq(entries.categoryId, categories.id))
     .leftJoin(profiles, eq(entries.authorId, profiles.userId))
     .leftJoin(entryRenders, eq(entryRenders.entryId, entries.id))
     .where(
       and(
         eq(entries.id, id),
+        eq(entries.status, 'published'),
         eq(entries.kind, 'post'),
         isNull(entries.deletedAt),
       ),
@@ -109,6 +164,7 @@ export function selectEditor(db: Database, id: string) {
   return db
     .select(editorColumns)
     .from(entries)
+    .leftJoin(categories, eq(entries.categoryId, categories.id))
     .leftJoin(profiles, eq(entries.authorId, profiles.userId))
     .leftJoin(entryRenders, eq(entryRenders.entryId, entries.id))
     .where(
@@ -121,23 +177,37 @@ export function selectEditor(db: Database, id: string) {
     .limit(1)
 }
 
+export function selectHashtags(tx: Transaction, keys: string[]) {
+  return tx
+    .select({
+      id: hashtags.id,
+      name: hashtags.name,
+      normalizedName: hashtags.normalizedName,
+    })
+    .from(hashtags)
+    .where(inArray(hashtags.normalizedName, keys))
+}
+
 export function selectPublished(
   db: Database,
   limit: number,
   after: PostPublishedListCursor | undefined,
-  search: string,
+  { category, hashtag, search }: PostFilters,
 ) {
   const page = descendingPage(publishedCursor.keys, entries, after)
 
   return db
     .select(summaryColumns)
     .from(entries)
+    .leftJoin(categories, eq(entries.categoryId, categories.id))
     .leftJoin(profiles, eq(entries.authorId, profiles.userId))
     .where(
       and(
         eq(entries.kind, 'post'),
         eq(entries.status, 'published'),
         isNull(entries.deletedAt),
+        category ? eq(categories.slug, category) : undefined,
+        hashtag ? hasHashtag(hashtag) : undefined,
         publishedSearchCondition(search),
         page.condition,
       ),
@@ -146,21 +216,53 @@ export function selectPublished(
     .limit(limit)
 }
 
-// Keep the version stable until the transaction replaces the render cache.
-export function selectVersionForShare(
+export function selectSuggestions(db: Database, search: string, limit: number) {
+  const term = escapeLike(hashtagKey(search))
+
+  return db
+    .select({ name: hashtags.name })
+    .from(hashtags)
+    .where(
+      and(
+        like(hashtags.normalizedName, `%${term}%`),
+        sql`exists (
+        select 1 from app.entry_hashtags eh
+        join app.entries e on e.id = eh.entry_id
+        where eh.hashtag_id = ${hashtags.id}
+          and e.kind = 'post' and e.status = 'published' and e.deleted_at is null
+      )`,
+      ),
+    )
+    .orderBy(
+      desc(like(hashtags.normalizedName, `${term}%`)),
+      asc(hashtags.normalizedName),
+    )
+    .limit(limit)
+}
+
+export function selectVersion(
   tx: Transaction,
   id: string,
   expectedVersion: number,
 ) {
   return tx
-    .select({ id: entries.id })
+    .select({ categoryId: entries.categoryId, id: entries.id })
     .from(entries)
     .where(matchesVersion(id, expectedVersion))
-    .for('share')
 }
 
 function escapeLike(value: string) {
   return value.replace(/[\\%_]/g, character => `\\${character}`)
+}
+
+function hasHashtag(name: string) {
+  return sql`exists (
+    select 1 from app.entry_hashtags eh
+    where eh.entry_id = ${entries.id}
+      and eh.hashtag_id = (
+        select id from app.hashtags where normalized_name = ${hashtagKey(name)}
+      )
+  )`
 }
 
 function publishedSearchCondition(search: string): SQL | undefined {
@@ -176,8 +278,8 @@ function publishedSearchCondition(search: string): SQL | undefined {
     ilike(profiles.displayName, pattern),
     sql`exists (
         select 1
-        from app.entry_tags et
-        inner join app.tags t on t.id = et.tag_id
+        from app.entry_hashtags et
+        inner join app.hashtags t on t.id = et.hashtag_id
         where et.entry_id = ${entries.id} and t.name ilike ${pattern}
       )`,
   )

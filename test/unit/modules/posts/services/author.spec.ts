@@ -206,25 +206,25 @@ describe('author posts service', () => {
     ).rejects.toMatchObject({ code: ApiErrorCode.VersionConflict, status: 409 })
   })
 
-  it('keeps the saved author, counts and new tags in the editor', async () => {
+  it('keeps the saved author, counts and new hashtags in the editor', async () => {
     const repository = createRepository()
 
     vi.mocked(repository.getById).mockResolvedValue(
-      makeDetail({ commentCount: 4, likeCount: 8, tags: ['Old'] }),
+      makeDetail({ commentCount: 4, hashtags: ['Old'], likeCount: 8 }),
     )
 
-    vi.mocked(repository.update).mockResolvedValue(makePost({ version: 2 }))
+    vi.mocked(repository.update).mockResolvedValue({ ...makePost({ version: 2 }), hashtags: ['New'] })
 
     const result = await createService(repository).update('user-1', 'post-1', {
-      tags: ['New', 'new'],
+      hashtags: ['New', 'new'],
       version: 1,
     })
 
     expect(result).toMatchObject({
       author,
       commentCount: 4,
+      hashtags: ['New'],
       likeCount: 8,
-      tags: ['New'],
       version: 2,
     })
 

@@ -1,10 +1,15 @@
 import type { commentCursor } from './pagination'
+import type { BoostRecord } from '@/shared/boosts/interface'
 import type { LikeState } from '@chanyuxi/blog-contracts/interactions'
 
 export interface CommentAuthorRecord {
   avatarUrl: null | string
   displayName: null | string
   id: string
+}
+
+export interface CommentBoostRecord extends BoostRecord {
+  commentId: string
 }
 
 export interface CommentCreateInput {
@@ -41,6 +46,8 @@ export interface CommentsRepositoryPort {
 
   isPublishedPost: (entryId: string) => Promise<boolean>
 
+  listBoostPreviews: (entryId: string, rootIds: string[], viewerId?: string) => Promise<CommentBoostRecord[]>
+
   /** Return undefined if the requested root is missing, a reply, or hidden. */
   listReplies: (
     entryId: string,
@@ -74,5 +81,6 @@ export interface CommentsRepositoryPort {
 }
 
 export interface RootCommentRecord extends CommentRecord {
+  boostCount: number
   replyCount: number
 }

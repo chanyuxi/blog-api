@@ -10,3 +10,4 @@ release.*.tmp
 .release.lock
 *.tsbuildinfo
 *.log
+.docs

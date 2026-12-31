@@ -15,18 +15,21 @@ export function makeDetail(
 ): PostDetailRecord {
   return {
     author,
+    boostCount: 0,
+    boosts: [],
+    category: null,
     commentCount: 0,
     compilerVersion: MARKDOWN_COMPILER_VERSION,
     contentJson: [],
     contentMd: '',
     createdAt,
     description: null,
+    hashtags: [],
     id: 'post-1',
     likeCount: 0,
     publishedAt: null,
     sourceHash: null,
     status: 'draft',
-    tags: [],
     title: 'Hello',
     updatedAt,
     version: 1,
@@ -37,6 +40,7 @@ export function makeDetail(
 export function makePost(overrides: Partial<Post> = {}): Post {
   return {
     authorId: 'user-1',
+    categoryId: null,
     contentMd: '',
     createdAt,
     deletedAt: null,
@@ -58,14 +62,16 @@ export function makeSummary(
 ): PostSummaryRecord {
   return {
     author,
+    boostCount: 0,
+    category: null,
     commentCount: 0,
     createdAt,
     description: null,
+    hashtags: [],
     id: '00000000-0000-4000-8000-000000000001',
     likeCount: 0,
     publishedAt: createdAt,
     status: 'published',
-    tags: [],
     title: 'Hello',
     updatedAt,
     ...overrides,

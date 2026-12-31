@@ -9,10 +9,11 @@ import { Inject, Injectable } from '@nestjs/common'
 
 import { DATABASE_TOKEN } from '@/db/module'
 
+import { selectCommentBoosts } from './sql/boosts/queries'
 import {
-  deleteLike,
+  deleteCommentLike,
   insertComment,
-  insertLike,
+  insertCommentLike,
   softDeleteComment,
   softDeleteReplies,
 } from './sql/comments/mutations'
@@ -20,7 +21,7 @@ import {
   lockActiveComment,
   selectActiveRoot,
   selectCommentById,
-  selectLikeCount,
+  selectCommentLikeCount,
   selectReplies,
   selectReplyPreviews,
   selectTopLevelComments,
@@ -75,6 +76,10 @@ export class CommentsRepository implements CommentsRepositoryPort {
     return isPublishedPost(this.database, entryId)
   }
 
+  listBoostPreviews(entryId: string, rootIds: string[], viewerId?: string) {
+    return selectCommentBoosts(this.database, entryId, rootIds, viewerId)
+  }
+
   async listReplies(
     entryId: string,
     rootId: string,
@@ -117,13 +122,13 @@ export class CommentsRepository implements CommentsRepositoryPort {
       }
 
       if (liked) {
-        await insertLike(tx, commentId, userId)
+        await insertCommentLike(tx, commentId, userId)
       }
       else {
-        await deleteLike(tx, commentId, userId)
+        await deleteCommentLike(tx, commentId, userId)
       }
 
-      const [result] = await selectLikeCount(tx, commentId)
+      const [result] = await selectCommentLikeCount(tx, commentId)
 
       return { likeCount: result!.likeCount, liked }
     })

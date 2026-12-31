@@ -57,7 +57,10 @@ export class UserProfilesService implements UserProfilesPort {
       profile = await save(url)
     }
     catch (error) {
-      await removeAvatar(this.publicStorage, url)
+      if (url !== previous.avatarUrl) {
+        await removeAvatar(this.publicStorage, url)
+      }
+
       throw error
     }
 

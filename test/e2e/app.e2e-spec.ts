@@ -16,10 +16,12 @@ import { SessionGuard } from '@/modules/auth/session/guard'
 import { BETTER_AUTH_TOKEN } from '@/modules/auth/tokens'
 import { ChatService, ChatUnavailableError } from '@/modules/chat/services/chat'
 import * as healthQueries from '@/modules/health/repository/sql/queries'
+import { BoostsRepository } from '@/modules/interactions/repository/boosts'
 import { CommentsService } from '@/modules/interactions/services/comments'
 import { PostLikesService } from '@/modules/interactions/services/post-likes'
 import { toPostDetail, toPostEditor, toPostSummary } from '@/modules/posts/mapper'
 import { AuthorPostsService } from '@/modules/posts/services/author'
+import { DiscoveryService } from '@/modules/posts/services/discovery'
 import { PublicPostsService } from '@/modules/posts/services/public'
 import { SiteStatsService } from '@/modules/site-stats/services/stats'
 import { UserProfilesService } from '@/modules/user-profiles/services/profile'
@@ -164,7 +166,7 @@ it('uses the post UUID for details, comments and likes and keeps the comment ID 
   const post = makeDetail({ id: postId, publishedAt: new Date(), status: 'published' })
   const commentId = randomUUID()
 
-  vi.spyOn(posts, 'getPublic').mockResolvedValueOnce(toPostDetail(post, []))
+  vi.spyOn(posts, 'getPublicDetail').mockResolvedValueOnce(toPostDetail(post, []))
   vi.spyOn(comments, 'list').mockResolvedValueOnce({ items: [], nextCursor: null })
   vi.spyOn(comments, 'delete').mockResolvedValueOnce({ id: commentId })
   vi.spyOn(likes, 'like').mockResolvedValueOnce({ likeCount: 1, liked: true })
@@ -172,7 +174,10 @@ it('uses the post UUID for details, comments and likes and keeps the comment ID 
   const result = await request(server).get(`/api/posts/${postId}`).expect(200)
 
   expect(postDetailSchema.strict().parse(result.body.data).id).toBe(postId)
-  expect(posts.getPublic).toHaveBeenCalledWith(postId)
+  expect(result.headers['cache-control']).toContain('public')
+  expect(result.body.data).toMatchObject({ boostCount: 0, boostPreview: [], boostsNextCursor: null })
+  expect(result.body.data).not.toHaveProperty('viewerBoost')
+  expect(posts.getPublicDetail).toHaveBeenCalledWith(postId)
 
   await request(server).get(`/api/posts/${postId}/comments?limit=5`).expect(200)
   expect(comments.list).toHaveBeenCalledWith(postId, { limit: 5 }, undefined)
@@ -207,12 +212,16 @@ it('returns viewer-specific likes on both public comment routes and serializes a
   }
   const root = {
     ...reply,
+    boostCount: 0,
+    boostPreview: [],
+    boostsNextCursor: null,
     id: rootId,
     replies: [reply],
     repliesNextCursor: null,
     replyCount: 1,
     replyTo: null,
     rootId: null,
+    viewerBoost: null,
   }
 
   vi.spyOn(comments, 'listReplies')
@@ -271,6 +280,7 @@ it('strips internal fields from nested post data before adding the response enve
     ...post,
     author: { ...post.author, email: 'private@example.com' },
     contentMd: 'Private draft',
+    viewerBoost: { body: 'Private' },
   }
 
   vi.spyOn(app.get(PublicPostsService), 'listPublished')
@@ -495,4 +505,153 @@ it('streams chat with 201, reports failures and limits requests after six attemp
     .expect('Retry-After', /^\d+$/)
 
   expect(apiErrorResponseSchema.parse(limited.body).error.code).toBe(ApiErrorCode.RateLimited)
+})
+
+it('returns public categories and literal hashtag suggestions, and parses exact filters', async () => {
+  const server = app.getHttpServer()
+  const discovery = app.get(DiscoveryService)
+  const category = { description: null, id: randomUUID(), name: '技术', slug: 'tech' }
+  const stored = { ...category, isActive: true }
+
+  vi.spyOn(discovery, 'categories').mockResolvedValue([stored])
+  const categories = await request(server).get('/api/categories').expect(200)
+
+  expect(categories.body.data).toEqual([category])
+
+  for (const suffix of ['', '?search=%23%20']) {
+    expect((await request(server).get('/api/hashtags' + suffix).expect(200)).body.data).toEqual([])
+  }
+
+  const suggestion = { id: randomUUID(), name: 'C++' }
+
+  vi.spyOn(discovery, 'hashtags').mockResolvedValue([suggestion])
+  expect((await request(server).get('/api/hashtags?search=%23C%2B%2B').expect(200)).body.data)
+    .toEqual([{ name: 'C++' }])
+
+  expect(discovery.hashtags).toHaveBeenCalledWith({ limit: 10, search: 'C++' })
+  await request(server).get('/api/hashtags?search=x&limit=21').expect(400)
+  await request(server).get('/api/posts?category=Tech!').expect(400)
+
+  const list = vi.spyOn(app.get(PublicPostsService), 'listPublished').mockResolvedValue({ items: [], nextCursor: null })
+
+  await request(server).get('/api/posts?category=tech&hashtag=C%23&search=react').expect(200)
+  expect(list).toHaveBeenCalledWith({ category: 'tech', hashtag: 'C#', limit: 20, search: 'react' })
+})
+
+it('rejects legacy fields, invalid hashtags and unknown fields on both draft routes', async () => {
+  const server = app.getHttpServer()
+
+  signIn(randomUUID())
+
+  for (const invalid of [
+    { tags: [] }, { hashtags: [], tags: ['JS'] }, { other: true },
+    { hashtags: ['x\n'] }, { hashtags: ['\tcontrol'] }, { hashtags: ['🔥'.repeat(25)] },
+    { hashtags: Array.from({ length: 9 }, () => 'x') },
+  ]) {
+    await request(server).post('/api/me/posts').send({ ...invalid, title: 'A' }).expect(400)
+    await request(server).patch(`/api/me/posts/${postId}`).send({ ...invalid, version: 1 }).expect(400)
+  }
+})
+
+it('guards writes and private reads, scopes moderation and serializes both Boost targets', async () => {
+  const server = app.getHttpServer()
+  const repository = app.get(BoostsRepository)
+  const userId = randomUUID()
+  const commentId = randomUUID()
+  const boost = {
+    author: { avatarUrl: null, displayName: 'Boost author', id: userId },
+    body: '🔥', createdAt: new Date(), id: randomUUID(), privateData: true, updatedAt: new Date(),
+  }
+  const expected = {
+    author: boost.author, body: boost.body, createdAt: boost.createdAt.toISOString(),
+    id: boost.id, updatedAt: boost.updatedAt.toISOString(),
+  }
+  const post = `/api/posts/${postId}`
+  const paths = [post, `${post}/comments/${commentId}`]
+
+  vi.spyOn(repository, 'list').mockResolvedValue([boost])
+
+  for (const path of paths) {
+    const page = await request(server).get(path + '/boosts').expect(200)
+
+    expect(page.body.data).toEqual({ items: [expected], nextCursor: null })
+    await request(server).get(path + '/boost').expect(401)
+    await request(server).put(path + '/boost').send({ body: 'Hello' }).expect(401)
+    await request(server).delete(path + '/boost').expect(401)
+    await request(server).delete(path + '/boosts/' + boost.id).expect(401)
+  }
+
+  expect(repository.list).toHaveBeenLastCalledWith({ commentId, id: postId }, 31, undefined)
+  await request(server).get(post + '/boosts?cursor=bad').expect(400)
+  await request(server).get(post + '/comments/invalid/boosts').expect(400)
+  await request(server).get(post + '/boosts?limit=51').expect(400)
+  signIn(userId)
+  vi.spyOn(repository, 'get').mockResolvedValueOnce(null).mockResolvedValueOnce(boost)
+  vi.spyOn(repository, 'put').mockResolvedValueOnce(boost).mockResolvedValueOnce('full')
+  vi.spyOn(repository, 'remove').mockResolvedValueOnce(null).mockResolvedValueOnce(boost.id).mockResolvedValueOnce(null)
+  const privateCache = 'private, no-store'
+
+  const mine = await request(server).get(post + '/boost').expect(200).expect('Cache-Control', privateCache)
+
+  expect(mine.body.data).toBeNull()
+  expect((await request(server).get(paths[1] + '/boost').expect(200)).body.data).toEqual(expected)
+
+  for (const body of [' ', 'x\n', '\tx', '🔥'.repeat(17)]) {
+    await request(server).put(post + '/boost').send({ body }).expect(400)
+  }
+
+  const saved = await request(server).put(paths[1] + '/boost').send({ body: ' 🔥 ' })
+    .expect(200).expect('Cache-Control', privateCache)
+
+  expect(saved.body.data).toEqual(expected)
+  expect(repository.put).toHaveBeenCalledWith({ commentId, id: postId }, userId, boost.body)
+  const full = await request(server).put(post + '/boost').send({ body: 'a' }).expect(409)
+
+  expect(apiErrorResponseSchema.parse(full.body).error.code).toBe(ApiErrorCode.BoostLimitReached)
+  const withdrawn = await request(server).delete(post + '/boost').expect(200).expect('Cache-Control', privateCache)
+
+  expect(withdrawn.body.data).toEqual({ removed: false })
+  const path = paths[1] + '/boosts/' + boost.id
+
+  vi.spyOn(app.get(UserProfilesService), 'getRole')
+    .mockResolvedValueOnce('user').mockResolvedValueOnce('admin').mockResolvedValueOnce('owner')
+
+  await request(server).delete(path).expect(403)
+  expect(repository.remove).toHaveBeenCalledTimes(1)
+  const deleted = await request(server).delete(path).expect(200).expect('Cache-Control', privateCache)
+
+  expect(deleted.body.data).toEqual({ id: boost.id })
+  expect(repository.remove).toHaveBeenLastCalledWith({ commentId, id: postId }, { boostId: boost.id })
+  await request(server).delete(path).expect(404)
+})
+
+it('shares per-user Boost limits across routes while keeping operations and users separate', async () => {
+  const server = app.getHttpServer()
+  const repository = app.get(BoostsRepository)
+  const userId = randomUUID()
+  const post = `/api/posts/${postId}/boost`
+  const comment = `/api/posts/${randomUUID()}/comments/${randomUUID()}/boost`
+
+  signIn(userId)
+  vi.spyOn(repository, 'put').mockResolvedValue({
+    author: { avatarUrl: null, displayName: null, id: userId }, body: 'Hi',
+    createdAt: new Date(), id: randomUUID(), updatedAt: new Date(),
+  })
+
+  vi.spyOn(repository, 'remove').mockResolvedValue(null)
+
+  for (let i = 0; i < 10; i++) {
+    await request(server).put(i % 2 ? post : comment).send({ body: 'Hi' }).expect(200)
+  }
+  await request(server).put(comment).send({ body: 'Hi' }).expect(429)
+  expect(repository.put).toHaveBeenCalledTimes(10)
+
+  for (let i = 0; i < 20; i++) {
+    await request(server).delete(i % 2 ? comment : post).expect(200)
+  }
+  await request(server).delete(post).expect(429)
+  expect(repository.remove).toHaveBeenCalledTimes(20)
+  signIn(randomUUID())
+  await request(server).put(post).send({ body: 'Hi' }).expect(200)
+  await request(server).delete(comment).expect(200)
 })

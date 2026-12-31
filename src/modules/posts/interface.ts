@@ -1,11 +1,12 @@
 import type { authorCursor, publishedCursor } from './pagination'
 import type { Entry } from '@/db/schema/app'
+import type { BoostRecord } from '@/shared/boosts/interface'
 import type { CompiledMarkdownNode } from '@chanyuxi/blog-contracts/markdown'
-import type { PostStatus } from '@chanyuxi/blog-contracts/posts'
+import type { Category, HashtagSuggestion, PostListQuery, PostStatus } from '@chanyuxi/blog-contracts/posts'
 
 export interface AuthorPostsRepositoryPort {
-  /** Create a draft with tags and render. */
-  create: (input: PostCreateInput) => Promise<Entry>
+  /** Create a draft with hashtags and render. */
+  create: (input: PostCreateInput) => Promise<'invalidCategory' | Entry>
 
   /** Soft-delete a live entry. */
   delete: (id: string) => Promise<void>
@@ -26,7 +27,7 @@ export interface AuthorPostsRepositoryPort {
     expectedVersion: number,
     publishedAt: Date,
     editedBy?: string,
-  ) => Promise<Entry | undefined>
+  ) => Promise<'invalidCategory' | Entry | undefined>
 
   /** Save the patch and its related rows only if the version still matches. */
   update: (
@@ -34,7 +35,12 @@ export interface AuthorPostsRepositoryPort {
     expectedVersion: number,
     patch: PostUpdatePatch,
     editedBy?: string,
-  ) => Promise<Entry | undefined>
+  ) => Promise<'invalidCategory' | SavedPost | undefined>
+}
+
+export interface DiscoveryRepositoryPort {
+  listCategories: () => Promise<Category[]>
+  suggestHashtags: (search: string, limit: number) => Promise<HashtagSuggestion[]>
 }
 
 export type PostAuthorListCursor = ReturnType<typeof authorCursor.decode>
@@ -47,14 +53,16 @@ export interface PostAuthorRecord {
 
 export interface PostCreateInput {
   authorId: string
+  categoryId: null | string
   contentMd: string
   description: null | string
+  hashtags: string[]
   render: PostRenderInput
-  tags: string[]
   title: string
 }
 
 export interface PostDetailRecord extends PostEditorRecord {
+  boosts: BoostRecord[]
   contentJson: CompiledMarkdownNode[] | null
   sourceHash: null | string
 }
@@ -64,6 +72,8 @@ export interface PostEditorRecord extends PostSummaryRecord {
   contentMd: string
   version: number
 }
+
+export type PostFilters = Pick<PostListQuery, 'category' | 'hashtag' | 'search'>
 
 export type PostPublishedListCursor = ReturnType<typeof publishedCursor.decode>
 
@@ -75,35 +85,38 @@ export interface PostRenderInput {
 
 export interface PostSummaryRecord {
   author: PostAuthorRecord
+  boostCount: number
+  category: Category | null
   commentCount: number
   createdAt: Date
   description: null | string
+  hashtags: string[]
   id: string
   likeCount: number
   publishedAt: Date | null
   status: PostStatus
-  tags: string[]
   title: string
   updatedAt: Date
 }
 
 export interface PostUpdatePatch {
+  categoryId?: null | string
   contentMd?: string
   description?: null | string
+  hashtags?: string[]
   render?: PostRenderInput
-  tags?: string[]
   title?: string
 }
 
 export interface PublicPostsRepositoryPort {
-  /** Include drafts and cached renders. The caller checks publication. */
+  /** Include the cached render and the most recent Boosts. */
   getDetailById: (id: string) => Promise<PostDetailRecord | undefined>
 
   /** Load matching published posts, newest first, up to limit rows. */
   listPublished: (
     limit: number,
     after: PostPublishedListCursor | undefined,
-    search: string,
+    filters: PostFilters,
   ) => Promise<PostSummaryRecord[]>
 
   /** Replace the cached render only while the source version still matches. */
@@ -113,3 +126,8 @@ export interface PublicPostsRepositoryPort {
     expectedVersion: number,
   ) => Promise<void>
 }
+
+export type SavedPost = {
+  category?: Category | null
+  hashtags?: string[]
+} & Entry

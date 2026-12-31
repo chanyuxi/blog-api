@@ -1,6 +1,4 @@
-import { MAX_POST_TAGS } from '@chanyuxi/blog-contracts/posts'
-
-import { dedupeTagNames } from '../tags'
+import { cleanHashtag, hashtagKey } from '@chanyuxi/blog-contracts/posts'
 
 export function normalizeDescription(value: null | string | undefined) {
   const description = value?.trim() ?? ''
@@ -8,10 +6,17 @@ export function normalizeDescription(value: null | string | undefined) {
   return description || null
 }
 
-export function normalizeTags(tags: string[] | undefined) {
-  if (!tags) {
-    return []
+export function normalizeHashtags(values: string[] = []): string[] {
+  const names = new Map<string, string>()
+
+  for (const value of values) {
+    const name = cleanHashtag(value)
+    const key = hashtagKey(name)
+
+    if (!names.has(key)) {
+      names.set(key, name)
+    }
   }
 
-  return dedupeTagNames(tags).slice(0, MAX_POST_TAGS)
+  return [...names.values()]
 }

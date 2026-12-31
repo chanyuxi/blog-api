@@ -12,10 +12,10 @@ import { Inject, Injectable } from '@nestjs/common'
 import { UserProfilesService } from '@/modules/user-profiles/services/profile'
 import { paginate } from '@/shared/pagination/paginate'
 
-import { normalizeDescription, normalizeTags } from '../author/normalization'
+import { normalizeDescription, normalizeHashtags } from '../author/normalization'
 import { buildPatch } from '../author/patch'
 import { toPostEditorRecord, toPostSummaryRecord } from '../author/records'
-import { postForbidden, postNotFound, versionConflict } from '../errors'
+import { invalidCategory, postForbidden, postNotFound, versionConflict } from '../errors'
 import { toPostEditor, toPostList, toPostSummary } from '../mapper'
 import { authorCursor } from '../pagination'
 import { compilePost } from '../rendering/render'
@@ -37,12 +37,17 @@ export class AuthorPostsService {
 
     const created = await this.postsRepository.create({
       authorId: userId,
+      categoryId: request.categoryId ?? null,
       contentMd,
       description: normalizeDescription(request.description),
+      hashtags: normalizeHashtags(request.hashtags),
       render: await compilePost(contentMd),
-      tags: normalizeTags(request.tags),
       title: request.title,
     })
+
+    if (created === 'invalidCategory') {
+      throw invalidCategory()
+    }
 
     const post = await this.postsRepository.getById(created.id)
 
@@ -97,6 +102,10 @@ export class AuthorPostsService {
       userId,
     )
 
+    if (published === 'invalidCategory') {
+      throw invalidCategory()
+    }
+
     if (!published) {
       throw versionConflict()
     }
@@ -111,6 +120,10 @@ export class AuthorPostsService {
       throw versionConflict()
     }
 
+    if (post.status === 'published' && request.categoryId === null) {
+      throw invalidCategory()
+    }
+
     const patch = await buildPatch(post, request)
 
     if (Object.keys(patch).length === 0) {
@@ -118,6 +131,10 @@ export class AuthorPostsService {
     }
 
     const updated = await this.postsRepository.update(id, request.version, patch, userId)
+
+    if (updated === 'invalidCategory') {
+      throw invalidCategory()
+    }
 
     if (!updated) {
       throw versionConflict()

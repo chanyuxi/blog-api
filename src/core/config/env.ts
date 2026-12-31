@@ -1,22 +1,38 @@
+// TODO: 本文件建议改为 env-schema.ts
 import { z } from 'zod'
 
 import { trustProxySchema } from './trust-proxy'
 
-const booleanString = z
+const booleanStringSchema = z
   .enum(['true', 'false'])
   .transform(value => value === 'true')
 
-const origin = z
+const originSchema = z
   .url({ protocol: /^https?$/ })
   .refine(
-    s => URL.parse(s)?.origin === s && !s.includes('*'),
+    value => URL.parse(value)?.origin === value && !value.includes('*'),
     'Use an exact HTTP origin without a trailing slash',
   )
+
+const storageOriginSchema = z.string()
+  .transform(value => value.replace(/\/$/, ''))
+  .pipe(originSchema)
+
+const senderSchema = z.string().refine((value) => {
+  const named = /^[\p{L}\p{N}][\p{L}\p{N} ._&'-]* <([^<>\s]+)>$/u.exec(value)
+
+  return z.email().safeParse(named?.[1] ?? value).success
+}, 'Use a single email address or Name <address>')
 
 function isPartiallyConfigured(values: unknown[]) {
   const count = values.filter(value => value !== undefined).length
 
   return count > 0 && count < values.length
+}
+
+// Development .env files can leave the entire SMTP block blank.
+function smtpSetting<T extends z.ZodType>(schema: T) {
+  return z.preprocess(value => value === '' ? undefined : value, schema.optional())
 }
 
 export const envSchema = z
@@ -28,22 +44,23 @@ export const envSchema = z
     AUTH_SECRET: z
       .string()
       .min(32)
+      // TODO: 移除，example 复制校验没必要，不要入侵业务代码
       .refine(
-        s => !s.startsWith('replace-') && new Set(s).size >= 8,
+        value => !value.startsWith('replace-') && new Set(value).size >= 8,
         'Supply a randomly generated secret',
       ),
-    BETTER_AUTH_SECONDARY_URL: origin
+    BETTER_AUTH_SECONDARY_URL: originSchema
       .refine(
         url => url.startsWith('https://'),
         'The second API origin requires HTTPS',
       )
       .optional(),
-    BETTER_AUTH_URL: origin.default('http://localhost:3000'),
+    BETTER_AUTH_URL: originSchema.default('http://localhost:3000'),
     CORS_ORIGINS: z
       .string()
       .default('http://localhost:5173')
-      .transform(s => s.split(',').map(v => v.trim()))
-      .pipe(z.array(origin)),
+      .transform(value => value.split(',').map(part => part.trim()))
+      .pipe(z.array(originSchema)),
 
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(8),
@@ -59,17 +76,19 @@ export const envSchema = z
 
     REDIS_URL: z.url({ protocol: /^rediss?$/ }).optional(),
 
-    SMTP_FROM: z.email().optional(),
-    SMTP_HOST: z.string().min(1).optional(),
-    SMTP_PASSWORD: z.string().min(1).optional(),
-    SMTP_PORT: z.coerce.number().int().min(1).max(65_535).optional(),
-    SMTP_SECURE: booleanString.default(false),
-    SMTP_USER: z.string().min(1).optional(),
+    S3_ACCESS_KEY_ID: z.string().trim().optional(),
+    S3_BUCKET: z.string().regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/).optional(),
+    S3_ENDPOINT: storageOriginSchema.optional(),
+    S3_PUBLIC_URL: storageOriginSchema.optional(),
+    S3_REGION: z.string().trim().min(1).optional(),
+    S3_SECRET_ACCESS_KEY: z.string().trim().optional(),
 
-    STORAGE_ACCESS_KEY_ID: z.string().min(1).optional(),
-    STORAGE_ENDPOINT: z.url().optional(),
-    STORAGE_REGION: z.string().min(1).optional(),
-    STORAGE_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+    SMTP_FROM: smtpSetting(senderSchema),
+    SMTP_HOST: smtpSetting(z.literal('smtp.resend.com')),
+    SMTP_PASSWORD: smtpSetting(z.string().trim().min(1)),
+    SMTP_PORT: smtpSetting(z.coerce.number().int().min(1).max(65_535)),
+    SMTP_SECURE: smtpSetting(booleanStringSchema),
+    SMTP_USER: smtpSetting(z.literal('resend')),
 
     TRUST_PROXY: trustProxySchema,
   })
@@ -104,36 +123,49 @@ export const envSchema = z
       })
     }
 
-    const smtpValues = [
-      env.SMTP_FROM,
-      env.SMTP_HOST,
-      env.SMTP_PASSWORD,
-      env.SMTP_PORT,
-      env.SMTP_USER,
-    ]
-
-    if (isPartiallyConfigured(smtpValues)) {
-      context.addIssue({
-        code: 'custom',
-        message:
-          'Configure SMTP_FROM, SMTP_HOST, SMTP_PORT, SMTP_USER, and SMTP_PASSWORD together',
-        path: ['SMTP_HOST'],
-      })
+    if (env.NODE_ENV === 'production') {
+      for (const key of ['SMTP_FROM', 'SMTP_HOST', 'SMTP_PASSWORD', 'SMTP_PORT', 'SMTP_SECURE', 'SMTP_USER'] as const) {
+        if (env[key] === undefined) {
+          context.addIssue({
+            code: 'custom',
+            message: `${key} is required for Resend in production`,
+            path: [key],
+          })
+        }
+      }
     }
 
     const storageValues = [
-      env.STORAGE_ACCESS_KEY_ID,
-      env.STORAGE_ENDPOINT,
-      env.STORAGE_REGION,
-      env.STORAGE_SECRET_ACCESS_KEY,
+      env.S3_ACCESS_KEY_ID,
+      env.S3_BUCKET,
+      env.S3_ENDPOINT,
+      env.S3_PUBLIC_URL,
+      env.S3_REGION,
+      env.S3_SECRET_ACCESS_KEY,
     ]
 
-    if (isPartiallyConfigured(storageValues)) {
+    // A local template may leave both keys blank until the bucket is ready.
+    const pendingKeys = env.NODE_ENV !== 'production'
+      && env.S3_ACCESS_KEY_ID === '' && env.S3_SECRET_ACCESS_KEY === ''
+
+    if (isPartiallyConfigured(storageValues) || (!pendingKeys && storageValues.includes(''))) {
       context.addIssue({
         code: 'custom',
-        message: 'Configure every STORAGE_* variable together',
-        path: ['STORAGE_ENDPOINT'],
+        message: 'Configure all six S3_* settings together, including both keys',
+        path: ['S3_ENDPOINT'],
       })
+    }
+
+    if (env.NODE_ENV === 'production') {
+      for (const key of ['S3_ENDPOINT', 'S3_PUBLIC_URL'] as const) {
+        if (env[key]?.startsWith('http://')) {
+          context.addIssue({
+            code: 'custom',
+            message: 'Production storage requires HTTPS',
+            path: [key],
+          })
+        }
+      }
     }
 
     if (env.NODE_ENV === 'production' && env.REDIS_URL === undefined) {

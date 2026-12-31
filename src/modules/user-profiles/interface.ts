@@ -1,12 +1,11 @@
 import type { UserProfile } from '@/db/schema/app'
 import type { UserRole } from '@chanyuxi/blog-contracts/auth'
-import type { ProfileAvatarMimeType } from '@chanyuxi/blog-contracts/profiles'
 
 export interface DecodedAvatar {
   bytes: Uint8Array
   contentHash: string
-  contentType: ProfileAvatarMimeType
-  extension: string
+  contentType: 'image/webp'
+  extension: 'webp'
 }
 
 export interface UserProfilePatch {

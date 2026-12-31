@@ -5,7 +5,7 @@ import { MAX_CHAT_CONTEXT_MESSAGES } from '@chanyuxi/blog-contracts/chat'
 import { MAX_CHAT_CONTEXT_CHARACTERS } from './limits'
 
 /** Keeps recent complete exchanges within a predictable prompt size. */
-export function selectRecentMessages(messages: ChatTurn[]) {
+export function takeRecentMessages(messages: ChatTurn[]) {
   const context = messages.slice(-MAX_CHAT_CONTEXT_MESSAGES)
   let characters = context.reduce(
     (total, message) => total + message.content.length,

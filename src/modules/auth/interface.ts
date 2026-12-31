@@ -6,8 +6,9 @@ import type { Request } from 'express'
 export type AuthConfig = ConfigService<AppConfig, true>
 
 export interface AuthEmail {
-  url: string
-  user: { email: string }
+  html?: string
+  subject: string
+  text: string
 }
 
 export interface SessionRequest extends Request {

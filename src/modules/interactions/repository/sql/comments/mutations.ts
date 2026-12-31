@@ -5,7 +5,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm'
 
 import { commentLikes, entryComments } from '@/db/schema/app'
 
-export function deleteLike(tx: Transaction, commentId: string, userId: string) {
+export function deleteCommentLike(tx: Transaction, commentId: string, userId: string) {
   return tx.delete(commentLikes).where(and(
     eq(commentLikes.commentId, commentId),
     eq(commentLikes.userId, userId),
@@ -19,7 +19,7 @@ export function insertComment(tx: Transaction, input: CommentCreateInput, rootId
     .returning({ id: entryComments.id })
 }
 
-export function insertLike(tx: Transaction, commentId: string, userId: string) {
+export function insertCommentLike(tx: Transaction, commentId: string, userId: string) {
   return tx.insert(commentLikes).values({ commentId, userId }).onConflictDoNothing()
 }
 

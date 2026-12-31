@@ -5,9 +5,8 @@ import { Inject, Injectable } from '@nestjs/common'
 
 import { HttpError } from '@/core/http/error'
 
+import { POST_NOT_FOUND_MESSAGE } from '../messages'
 import { PostLikesRepository } from '../repository/post-likes'
-
-const postNotFoundMessage = 'Post not found'
 
 @Injectable()
 export class PostLikesService {
@@ -50,7 +49,7 @@ export class PostLikesService {
 
   private async requirePublishedPost(entryId: string) {
     if (!await this.postLikesRepository.isPublishedPost(entryId)) {
-      throw HttpError.notFound(postNotFoundMessage)
+      throw HttpError.notFound(POST_NOT_FOUND_MESSAGE)
     }
   }
 }

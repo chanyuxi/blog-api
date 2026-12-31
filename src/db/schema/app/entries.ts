@@ -11,6 +11,7 @@ import {
 
 import { authUser } from '../auth'
 
+import { categories } from './categories'
 import { app } from './schema'
 
 export const entryKind = app.enum('entry_kind', ['post'])
@@ -23,6 +24,10 @@ export const entries = app.table(
     authorId: uuid('author_id')
       .notNull()
       .references(() => authUser.id, { onDelete: 'cascade' }),
+
+    categoryId: uuid('category_id').references(() => categories.id, {
+      onDelete: 'restrict',
+    }),
 
     // Markdown is the canonical source. Compiled HAST lives in `entry_renders`.
     contentMd: text('content_md').default('').notNull(),
@@ -48,6 +53,20 @@ export const entries = app.table(
     version: integer('version').default(1).notNull(),
   },
   table => [
+    check(
+      'entries_published_category_check',
+      sql`${table.kind} <> 'post' or ${table.status} <> 'published' or ${table.categoryId} is not null`,
+    ),
+    index('entries_category_published_idx')
+      .on(
+        table.categoryId,
+        table.publishedAt.desc(),
+        table.createdAt.desc(),
+        table.id.desc(),
+      )
+      .where(
+        sql`${table.kind} = 'post' and ${table.status} = 'published' and ${table.deletedAt} is null`,
+      ),
     index('entries_published_idx')
       .on(
         table.kind,

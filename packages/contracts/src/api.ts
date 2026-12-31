@@ -15,6 +15,7 @@ export function apiSuccessResponseSchema<T extends z.ZodType>(data: T) {
 
 export const ApiErrorCode = {
   BadGateway: 'BAD_GATEWAY',
+  BoostLimitReached: 'BOOST_LIMIT_REACHED',
   Conflict: 'CONFLICT',
   Forbidden: 'FORBIDDEN',
   HttpError: 'HTTP_ERROR',

@@ -1,4 +1,4 @@
-import type { PostEditorRecord, PostSummaryRecord } from './interface'
+import type { PostDetailRecord, PostEditorRecord, PostSummaryRecord } from './interface'
 import type { CursorPage } from '@/shared/pagination/interface'
 import type {
   PostDetail,
@@ -7,11 +7,19 @@ import type {
   PostSummary,
 } from '@chanyuxi/blog-contracts/posts'
 
+import { POST_BOOST_PREVIEW_SIZE } from '@chanyuxi/blog-contracts/interactions'
+
+import { toBoostPreview } from '@/shared/boosts/mapper'
+
 export function toPostDetail(
-  post: PostSummaryRecord,
+  post: PostDetailRecord,
   content: PostDetail['content'],
 ): PostDetail {
-  return { ...toPostSummary(post), content }
+  return {
+    ...toPostSummary(post),
+    ...toBoostPreview({ id: post.id }, post.boostCount, post.boosts, POST_BOOST_PREVIEW_SIZE),
+    content,
+  }
 }
 
 export function toPostEditor(post: PostEditorRecord): PostEditor {
@@ -33,14 +41,16 @@ export function toPostList(page: CursorPage<PostSummaryRecord>): PostList {
 export function toPostSummary(post: PostSummaryRecord): PostSummary {
   return {
     author: post.author,
+    boostCount: post.boostCount,
+    category: post.category,
     commentCount: post.commentCount,
     createdAt: post.createdAt.toISOString(),
     description: post.description,
+    hashtags: post.hashtags,
     id: post.id,
     likeCount: post.likeCount,
     publishedAt: post.publishedAt?.toISOString() ?? null,
     status: post.status,
-    tags: post.tags,
     title: post.title,
     updatedAt: post.updatedAt.toISOString(),
   }

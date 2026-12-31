@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import { selectRecentMessages } from '@/modules/chat/completion/context'
+import { takeRecentMessages } from '@/modules/chat/completion/context'
 import { MAX_CHAT_CONTEXT_CHARACTERS } from '@/modules/chat/completion/limits'
 
 it('keeps recent complete exchanges inside the character budget', () => {
@@ -9,7 +9,7 @@ it('keeps recent complete exchanges inside the character budget', () => {
     role: index % 2 === 0 ? ('user' as const) : ('assistant' as const),
   }))
 
-  const selected = selectRecentMessages(messages)
+  const selected = takeRecentMessages(messages)
   const total = selected.reduce(
     (sum, message) => sum + message.content.length,
     0,

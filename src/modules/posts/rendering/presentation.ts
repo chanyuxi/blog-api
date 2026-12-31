@@ -3,7 +3,7 @@ import type { Root as MdastRoot } from 'mdast'
 
 import { visit } from 'unist-util-visit'
 
-const headingClasses: Record<string, string[]> = {
+const HEADING_CLASSES: Record<string, string[]> = {
   h1: ['my-4', 'text-3xl'],
   h2: ['my-4', 'text-2xl'],
   h3: ['my-4', 'text-2xl'],
@@ -28,7 +28,7 @@ export function rehypePost() {
         return lazyLoadImage(element)
       }
 
-      const classes = headingClasses[element.tagName]
+      const classes = HEADING_CLASSES[element.tagName]
 
       if (classes) {
         element.properties.className = classes

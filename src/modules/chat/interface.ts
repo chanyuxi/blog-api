@@ -1,5 +1,5 @@
 export interface ChatConfig {
   apiKey: string
-  baseURL: string
+  baseUrl: string
   model: string
 }

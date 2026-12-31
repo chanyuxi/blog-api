@@ -5,10 +5,11 @@ import { COMMENT_REPLY_PREVIEW_SIZE } from '@chanyuxi/blog-contracts/interaction
 import { and, asc, count, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
-import { commentLikes, entryComments, profiles } from '@/db/schema/app'
+import { commentLikes, entries, entryComments, profiles } from '@/db/schema/app'
 import { ascendingPage, descendingPage } from '@/shared/pagination/condition'
 
 import { commentCursor } from '../../../comments/pagination'
+import { publishedPostCondition } from '../queries'
 
 // Lock the root before the target, in the same order used by thread deletion.
 export function lockActiveComment(tx: Transaction, entryId: string, commentId: string) {
@@ -29,7 +30,7 @@ export function lockActiveComment(tx: Transaction, entryId: string, commentId: s
     .for('share')
 }
 
-export function selectActiveRoot(db: Database, entryId: string, rootId: string) {
+export function selectActiveRoot(db: DatabaseExecutor, entryId: string, rootId: string) {
   return db
     .select({ id: entryComments.id })
     .from(entryComments)
@@ -47,7 +48,7 @@ export function selectCommentById(db: DatabaseExecutor, commentId: string) {
     .limit(1)
 }
 
-export function selectLikeCount(db: DatabaseExecutor, commentId: string) {
+export function selectCommentLikeCount(db: DatabaseExecutor, commentId: string) {
   return db.select({ likeCount: count() })
     .from(commentLikes)
     .where(eq(commentLikes.commentId, commentId))
@@ -115,6 +116,10 @@ export function selectTopLevelComments(
   return db
     .select({
       ...commentColumns(viewerId),
+      boostCount: sql`(
+        select count(*) from app.comment_boosts b
+        where b.comment_id = ${entryComments.id}
+      )`.mapWith(Number),
       replyCount: sql`(
         select count(*) from app.entry_comments r
         where r.root_id = ${entryComments.id} and r.deleted_at is null
@@ -122,8 +127,10 @@ export function selectTopLevelComments(
       replyTo: sql<null>`null`,
     })
     .from(entryComments)
+    .innerJoin(entries, eq(entries.id, entryComments.entryId))
     .leftJoin(profiles, eq(entryComments.authorId, profiles.userId))
     .where(and(
+      publishedPostCondition(entryId),
       eq(entryComments.entryId, entryId),
       isNull(entryComments.rootId),
       isNull(entryComments.deletedAt),

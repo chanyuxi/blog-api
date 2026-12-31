@@ -8,91 +8,71 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3'
 
-import { PUBLIC_BUCKETS } from './public-storage'
-
-const publicBucketNames = new Set<string>(Object.values(PUBLIC_BUCKETS))
+import { PUBLIC_IMAGE_PREFIXES } from './public-storage'
 
 /** Return null when object storage is disabled. */
 export function createPublicStorage(
   config: ConfigService<AppConfig, true>,
 ): null | PublicStorage {
-  const endpoint = config.get('STORAGE_ENDPOINT', { infer: true })
-  const region = config.get('STORAGE_REGION', { infer: true })
-  const accessKeyId = config.get('STORAGE_ACCESS_KEY_ID', { infer: true })
-  const secretAccessKey = config.get('STORAGE_SECRET_ACCESS_KEY', { infer: true })
+  const accessKeyId = config.get('S3_ACCESS_KEY_ID', { infer: true })
+  const secretAccessKey = config.get('S3_SECRET_ACCESS_KEY', { infer: true })
 
-  if (
-    endpoint === undefined
-    || region === undefined
-    || accessKeyId === undefined
-    || secretAccessKey === undefined
-  ) {
+  if (!accessKeyId || !secretAccessKey) {
     return null
   }
 
-  const publicEndpoint = endpoint.replace(/\/$/, '')
+  const bucket = config.getOrThrow('S3_BUCKET', { infer: true })
+  const publicUrl = config.getOrThrow('S3_PUBLIC_URL', { infer: true })
   const client = new S3Client({
     credentials: { accessKeyId, secretAccessKey },
-    // Use S3-compatible path-style addressing.
-    endpoint: publicEndpoint,
+    endpoint: config.getOrThrow('S3_ENDPOINT', { infer: true }),
     forcePathStyle: true,
-    region,
+    region: config.getOrThrow('S3_REGION', { infer: true }),
+    requestChecksumCalculation: 'WHEN_REQUIRED',
   })
 
   return {
-    async put(bucket, key, body, contentType) {
+    async put(prefix, path, body, contentType) {
+      if (!PUBLIC_IMAGE_PREFIXES.includes(prefix) || !isImagePath(path)) {
+        throw new Error('Invalid public image key')
+      }
+
+      const key = `${prefix}/${path}`
+
       await client.send(
         new PutObjectCommand({
           // Content-hashed keys never change contents, so responses may be
           // cached aggressively by browsers and proxies.
           Body: body,
-          Bucket: PUBLIC_BUCKETS[bucket],
+          Bucket: bucket,
           CacheControl: 'public, max-age=31536000, immutable',
           ContentType: contentType,
           Key: key,
         }),
       )
 
-      return {
-        key,
-        url: `${publicEndpoint}/${PUBLIC_BUCKETS[bucket]}/${key}`,
-      }
+      return { key, url: `${publicUrl}/${key}` }
     },
 
-    async remove(url) {
-      const object = objectForUrl(publicEndpoint, url)
+    async remove(prefix, url) {
+      const base = `${publicUrl}/${prefix}/`
 
-      if (object === undefined) {
+      if (!PUBLIC_IMAGE_PREFIXES.includes(prefix) || !url.startsWith(base)) {
         return
       }
 
-      await client.send(
-        new DeleteObjectCommand({ Bucket: object.bucket, Key: object.key }),
-      )
+      const path = url.slice(base.length)
+
+      if (isImagePath(path)) {
+        await client.send(
+          new DeleteObjectCommand({ Bucket: bucket, Key: `${prefix}/${path}` }),
+        )
+      }
     },
   }
 }
 
-function objectForUrl(publicEndpoint: string, url: string) {
-  const prefix = `${publicEndpoint}/`
-
-  if (!url.startsWith(prefix)) {
-    return undefined
-  }
-
-  const remainder = url.slice(prefix.length)
-  const slash = remainder.indexOf('/')
-
-  if (slash === -1) {
-    return undefined
-  }
-
-  const bucket = remainder.slice(0, slash)
-  const key = remainder.slice(slash + 1)
-
-  if (!publicBucketNames.has(bucket) || key === '') {
-    return undefined
-  }
-
-  return { bucket, key }
+// Only server-generated paths. Reject dot segments, escapes and URL suffixes.
+function isImagePath(path: string) {
+  return path.split('/').every(segment => /^[\w-][\w.-]*$/.test(segment))
 }

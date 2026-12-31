@@ -84,7 +84,7 @@ jobs:
             -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=20 \
             -o UserKnownHostsFile="$hosts" -o StrictHostKeyChecking=yes \
             "$DEPLOY_USER@$DEPLOY_HOST" deploy
-      - run: curl -fsS --retry 3 --max-time 15 https://110.40.228.75/api/health/ready
+      - run: curl -fsS --retry 3 --max-time 15 https://chanyuxi.top/api/health/ready
 
   prune-tags:
     needs: [image, deploy]

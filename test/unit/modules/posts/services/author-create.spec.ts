@@ -39,7 +39,7 @@ describe('author post creation', () => {
     expect(result.id).toBe(draft.id)
   })
 
-  it('deduplicates tags case-insensitively while preserving order', async () => {
+  it('deduplicates hashtags case-insensitively while preserving order', async () => {
     const repository = createRepository()
 
     vi.mocked(repository.create).mockResolvedValue(makePost())
@@ -48,13 +48,13 @@ describe('author post creation', () => {
     const service = createService(repository)
 
     await service.create('user-1', {
-      tags: ['React', 'react', ' TypeScript ', ''],
+      hashtags: ['#React', 'react', ' TypeScript '],
       title: 'Hello',
     })
 
     expect(repository.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        tags: ['React', 'TypeScript'],
+        hashtags: ['React', 'TypeScript'],
       }),
     )
   })

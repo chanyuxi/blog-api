@@ -27,6 +27,7 @@ function createRepository(
     createComment: vi.fn(),
     getCommentById: vi.fn(),
     isPublishedPost: vi.fn().mockResolvedValue(true),
+    listBoostPreviews: vi.fn().mockResolvedValue([]),
     listReplies: vi.fn().mockResolvedValue([]),
     listReplyPreviews: vi.fn().mockResolvedValue([]),
     listTopLevelComments: vi.fn().mockResolvedValue([]),
@@ -61,7 +62,7 @@ function makeComment(overrides: Partial<CommentRecord> = {}): CommentRecord {
 }
 
 function makeRoot(overrides: Partial<RootCommentRecord>): RootCommentRecord {
-  return { ...makeComment(), replyCount: 0, ...overrides }
+  return { ...makeComment(), boostCount: 0, replyCount: 0, ...overrides }
 }
 
 describe('comments service', () => {
@@ -271,6 +272,8 @@ describe('comments service', () => {
       '00000000-0000-4000-8000-000000000004',
     ])
 
+    expect(repository.listBoostPreviews).toHaveBeenCalledTimes(1)
+    expect(repository.listBoostPreviews).toHaveBeenCalledWith('entry-1', [third.id, second.id], undefined)
     expect(repository.listReplyPreviews).toHaveBeenCalledWith('entry-1', [third.id, second.id], undefined)
     expect(result.items[0]).toMatchObject({ repliesNextCursor: null, replyCount: 1 })
     const legacyCursor = Buffer.from(`${second.createdAt.toISOString()}|${second.id}`).toString('base64url')

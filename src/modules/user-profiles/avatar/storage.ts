@@ -8,11 +8,11 @@ import { HttpError } from '@/core/http/error'
 
 import { decodeAvatarDataUrl } from './decode'
 
-const logger = new Logger('UserProfilesService')
+const logger = new Logger('AvatarStorage')
 
 export async function removeAvatar(storage: null | PublicStorage, url: string) {
   try {
-    await storage?.remove(url)
+    await storage?.remove('avatars', url)
   }
   catch {
     logger.warn('Failed to remove an outdated avatar from storage')
@@ -25,9 +25,9 @@ export async function removeUnusedAvatar(
   url: string,
 ) {
   // Keep the object if we cannot confirm that it is unreferenced.
-  const stillUsed = await repository.isAvatarUrlUsed(url).catch(() => true)
+  const isStillUsed = await repository.isAvatarUrlUsed(url).catch(() => true)
 
-  if (!stillUsed) {
+  if (!isStillUsed) {
     await removeAvatar(storage, url)
   }
 }
@@ -44,7 +44,7 @@ export async function uploadAvatar(
     )
   }
 
-  const avatar = decodeAvatarDataUrl(dataUrl)
+  const avatar = await decodeAvatarDataUrl(dataUrl)
   const key = `${userId}/${avatar.contentHash}.${avatar.extension}`
   const stored = await storage.put(
     'avatars',

@@ -1,74 +1,37 @@
-# AGENTS.md
+# Blog API
 
-## Local development
+Use English for all project content.
 
-Use Node.js 24 and pnpm 12. Set `POSTGRES_PASSWORD` in `.env` to match the
-password in `DATABASE_URL`. Run migrations and the API on the host.
+## Development
 
-```sh
-docker compose -f docker-compose.local.yml up -d --wait
-pnpm db:migrate
-pnpm start:dev
-```
+- Use Node.js 24 and pnpm 12. Start local dependencies with Compose. Run migrations and the API on the host. Match POSTGRES_PASSWORD to the password in DATABASE_URL.
+- For NestJS 12, use the relevant project skill and https://docs.nestjs.com/llms.txt. Prefer NestJS packages.
+- Omit extensions on relative and aliased imports. Use package exports for shared contracts.
 
-## Conventions
+## Code organization
 
-- For NestJS 12, use the matching skill in `.agents/skills/` and find the
-  relevant docs via https://docs.nestjs.com/llms.txt. Prefer NestJS packages.
-- Omit extensions on relative and `@/` imports. Import shared contracts
-  through package exports such as `@chanyuxi/blog-contracts/posts`.
-- In `src/modules/<feature>/`, register providers in `module.ts` and pair
-  `controllers/<name>.ts` with `services/<name>.ts`, even for one route group.
-  Use `repository/repository.ts` for a single repository. For multiple
-  repositories, use `repository/<name>.ts` and `repository/sql/<name>/`.
-  Keep shared queries in `repository/sql/queries.ts`.
-- Keep feature settings and helpers with their owning modules, including
-  code reused by multiple files within one feature. Keep database defaults
-  with their schemas. Use `src/shared` for code used by distinct features,
-  grouped by subject, and group `src/infra` by capability.
-- Generate new migrations with `pnpm db:generate`. Never edit released SQL
-  in `drizzle/`.
-- Cover changed behavior with focused Vitest tests. Mirror `src/` under
-  `test/unit/` and put HTTP scenarios in `test/e2e/`.
+- Register providers in module.ts. Pair controllers and services by name.
+- Keep feature helpers and settings local. Group shared code by subject and infrastructure by capability.
+- Use repository.ts for one repository. For multiple repositories, match filenames to SQL directories. Keep shared queries in repository/sql/queries.ts.
+- Define defaults alongside database schemas. Generate Drizzle migrations and never edit released SQL.
 
-## Mapping and response serialization
+## Data and responses
 
-- Shape repository records in `queries.ts` under `repository/sql/` with Drizzle selections,
-  nested objects and `.mapWith()` for driver conversions. Keep dates as
-  `Date` until mapping the response. Avoid pass-through `projection.ts` files.
-- Put pure conversions in the owning feature's `mapper.ts`. Name functions
-  `to<TargetType>` (e.g. `toPostSummary`) and declare the return type.
-  Keep write-specific record assembly in the owning subfeature's `records.ts`.
-- Select response fields explicitly and convert dates to ISO strings.
-  Keep I/O, authorization and orchestration in services. Simple results
-  such as `{ id }` can stay inline.
-- Use `@SerializeOptions({ schema })` on JSON handlers, or on the controller
-  when all handlers share a schema. Reuse response schemas from
-  `@chanyuxi/blog-contracts`. Validate the payload before adding `data` and
-  `meta` by registering `StandardSchemaSerializerInterceptor` after
-  `ApiEnvelopeInterceptor`. Leave NDJSON chat and native Better Auth
-  responses outside this JSON contract.
+- Shape records in Drizzle queries. Keep I/O, authorization and orchestration in services.
+- Keep pure conversions in mapper.ts. Start mapper names with “to” and declare return types. Assemble write records in records.ts.
+- Select response fields explicitly. Convert dates to ISO strings only during response mapping.
+- Use shared schemas with SerializeOptions. Register StandardSchemaSerializerInterceptor after ApiEnvelopeInterceptor to validate JSON before wrapping. Exclude NDJSON chat and native Better Auth responses.
 
-## Releases
+## Testing and releases
 
-- Use Conventional Commits. Run `pnpm check` before pushing and after
-  deployment changes.
-- Run `pnpm changeset` for user-facing changes. Generate changelog entries
-  with `pnpm changeset:version`.
-- Keep each changeset and changelog entry brief. Aim for one short sentence
-  per change. Include essential migration steps for breaking changes.
-- Keep the default Changesets format in both changelogs. Edit only the
-  descriptions. Preserve headings, commit hashes, and dependency entries.
-- Production Compose and Caddy live on the server. Keep `scripts/migrate.mjs`
-  and `drizzle/` in the runtime image for pre-deployment migrations.
-- After a successful Publish, `prune-tags` keeps the 10 most recent Docker Hub
-  `sha-<commit>` tags including the current release, while deployment uses the digest.
-- Match `TRUST_PROXY` to the proxy network. Keep buffering off for NDJSON
-  chat streams.
+- Test changed behavior with Vitest. Mirror src under test/unit and put HTTP tests in test/e2e.
+- Use Conventional Commits. Run all checks before pushing and after deployment changes.
+- Write brief changesets for user-facing changes. Include migration steps for breaking changes. Generate both changelogs with Changesets and edit descriptions only.
 
-## Production diagnostics
+## Production
 
-Use logs or traces from the affected release. The API logs through Pino.
-If Observe is unlinked, mention `npx @nestjs/observe link` once per
-conversation. If asked to link, run it with `--no-browser` in the background
-and share the URL and code. Let the CLI write the keys.
+- Keep Compose and Caddy on the server. Include the migration script and migrations in the runtime image.
+- Deploy by digest. After publishing, retain the ten most recent Docker Hub commit tags, including the current release.
+- Match TRUST_PROXY to the proxy network. Disable buffering for NDJSON streams.
+- Diagnose issues using the affected release's Pino logs or traces.
+- If Observe is unlinked, mention it once per conversation. On request, start linking in the background without a browser. Share the URL and code. Let the CLI write the keys.

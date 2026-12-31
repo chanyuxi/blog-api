@@ -1,7 +1,9 @@
 import type {
   AuthorPostsRepositoryPort,
+  DiscoveryRepositoryPort,
   PostAuthorListCursor,
   PostCreateInput,
+  PostFilters,
   PostPublishedListCursor,
   PostRenderInput,
   PostUpdatePatch,
@@ -9,34 +11,43 @@ import type {
 } from '../interface'
 import type { Database } from '@/db'
 
+import { POST_BOOST_PREVIEW_SIZE } from '@chanyuxi/blog-contracts/interactions'
 import { Inject, Injectable } from '@nestjs/common'
 
 import { DATABASE_TOKEN } from '@/db/module'
+import { selectBoosts } from '@/modules/interactions/repository/sql/boosts/queries'
 
 import {
   insertEntry,
   publishEntry,
   softDeleteEntry,
-  syncTags,
+  syncHashtags,
   updateEntry,
   upsertRender,
 } from './sql/mutations'
 import {
+  selectActiveCategory,
   selectByAuthor,
+  selectCategories,
   selectDetail,
   selectEditor,
   selectPublished,
-  selectVersionForShare,
+  selectSuggestions,
+  selectVersion,
 } from './sql/queries'
 
 @Injectable()
 export class PostsRepository
-implements AuthorPostsRepositoryPort, PublicPostsRepositoryPort {
+implements AuthorPostsRepositoryPort, DiscoveryRepositoryPort, PublicPostsRepositoryPort {
   constructor(@Inject(DATABASE_TOKEN) private readonly database: Database) {}
 
   async create(input: PostCreateInput) {
     return this.database.transaction(async (tx) => {
-      const { render, tags: tagNames, ...entryInput } = input
+      const { hashtags: hashtagNames, render, ...entryInput } = input
+
+      if (input.categoryId && !await selectActiveCategory(tx, input.categoryId)) {
+        return 'invalidCategory' as const
+      }
 
       const [entry] = await insertEntry(tx, entryInput)
 
@@ -45,7 +56,7 @@ implements AuthorPostsRepositoryPort, PublicPostsRepositoryPort {
       }
 
       await upsertRender(tx, entry.id, render)
-      await syncTags(tx, entry.id, tagNames)
+      await syncHashtags(tx, entry.id, hashtagNames)
 
       return entry
     })
@@ -62,9 +73,19 @@ implements AuthorPostsRepositoryPort, PublicPostsRepositoryPort {
   }
 
   async getDetailById(id: string) {
-    const [post] = await selectDetail(this.database, id)
+    return this.database.transaction(async (tx) => {
+      const [post] = await selectDetail(tx, id)
 
-    return post
+      if (!post) {
+        return undefined
+      }
+
+      const boosts = post.boostCount
+        ? await selectBoosts(tx, { id }, POST_BOOST_PREVIEW_SIZE + 1)
+        : []
+
+      return { ...post, boosts }
+    }, { accessMode: 'read only', isolationLevel: 'repeatable read' })
   }
 
   async listByAuthor(
@@ -75,12 +96,16 @@ implements AuthorPostsRepositoryPort, PublicPostsRepositoryPort {
     return selectByAuthor(this.database, authorId, limit, after)
   }
 
+  listCategories() {
+    return selectCategories(this.database)
+  }
+
   async listPublished(
     limit: number,
     after: PostPublishedListCursor | undefined,
-    search: string,
+    filters: PostFilters,
   ) {
-    return selectPublished(this.database, limit, after, search)
+    return selectPublished(this.database, limit, after, filters)
   }
 
   async publish(
@@ -89,15 +114,25 @@ implements AuthorPostsRepositoryPort, PublicPostsRepositoryPort {
     publishedAt: Date,
     editedBy?: string,
   ) {
-    const [post] = await publishEntry(
-      this.database,
-      id,
-      expectedVersion,
-      publishedAt,
-      editedBy,
-    )
+    return this.database.transaction(async (tx) => {
+      const [draft] = await selectVersion(tx, id, expectedVersion).for('no key update')
 
-    return post
+      if (!draft) {
+        return undefined
+      }
+
+      if (!draft.categoryId || !await selectActiveCategory(tx, draft.categoryId)) {
+        return 'invalidCategory' as const
+      }
+
+      const [post] = await publishEntry(tx, id, expectedVersion, publishedAt, editedBy)
+
+      return post
+    })
+  }
+
+  suggestHashtags(search: string, limit: number) {
+    return selectSuggestions(this.database, search, limit)
   }
 
   async update(
@@ -107,7 +142,15 @@ implements AuthorPostsRepositoryPort, PublicPostsRepositoryPort {
     editedBy?: string,
   ) {
     return this.database.transaction(async (tx) => {
-      const { render, tags: tagNames, ...entryPatch } = patch
+      const { hashtags: hashtagNames, render, ...entryPatch } = patch
+      const category = typeof patch.categoryId === 'string'
+        ? await selectActiveCategory(tx, patch.categoryId)
+        : patch.categoryId
+
+      if (patch.categoryId && !category) {
+        return 'invalidCategory' as const
+      }
+
       const [post] = await updateEntry(
         tx,
         id,
@@ -124,11 +167,11 @@ implements AuthorPostsRepositoryPort, PublicPostsRepositoryPort {
         await upsertRender(tx, id, render)
       }
 
-      if (tagNames !== undefined) {
-        await syncTags(tx, id, tagNames)
-      }
+      const hashtags = hashtagNames === undefined
+        ? undefined
+        : await syncHashtags(tx, id, hashtagNames)
 
-      return post
+      return { ...post, category, hashtags }
     })
   }
 
@@ -138,7 +181,7 @@ implements AuthorPostsRepositoryPort, PublicPostsRepositoryPort {
     expectedVersion: number,
   ) {
     await this.database.transaction(async (tx) => {
-      const [entry] = await selectVersionForShare(tx, id, expectedVersion)
+      const [entry] = await selectVersion(tx, id, expectedVersion).for('share')
 
       if (!entry) {
         return

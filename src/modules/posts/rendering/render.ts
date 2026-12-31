@@ -17,7 +17,7 @@ export async function compilePost(
   return { compilerVersion: MARKDOWN_COMPILER_VERSION, contentJson, sourceHash }
 }
 
-export async function readPostContent(
+export async function getOrCompilePostContent(
   post: PostDetailRecord,
   repository: Pick<PublicPostsRepositoryPort, 'updateCompiled'>,
 ) {

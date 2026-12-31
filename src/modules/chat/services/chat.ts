@@ -6,9 +6,9 @@ import { Inject, Injectable } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import OpenAI from 'openai'
 
-import { selectRecentMessages } from '../completion/context'
+import { takeRecentMessages } from '../completion/context'
 import { MAX_CHAT_OUTPUT_TOKENS } from '../completion/limits'
-import { toChatStream } from '../completion/stream'
+import { createChatStream } from '../completion/stream'
 
 const SYSTEM_PROMPT = [
   'You are a helpful assistant. Answer clearly in plain text paragraphs.',
@@ -47,7 +47,7 @@ export class ChatService {
       throw new ChatUnavailableError()
     }
 
-    const context = selectRecentMessages(messages)
+    const context = takeRecentMessages(messages)
     const providerController = new AbortController()
 
     try {
@@ -70,7 +70,7 @@ export class ChatService {
         { signal: requestSignal },
       )
 
-      return toChatStream(stream, () => providerController.abort())
+      return createChatStream(stream, () => providerController.abort())
     }
     catch (error) {
       providerController.abort()
@@ -89,7 +89,7 @@ export class ChatUnavailableError extends Error {
 function createClient(config: ChatConfig): OpenAI {
   return new OpenAI({
     apiKey: config.apiKey,
-    baseURL: config.baseURL,
+    baseURL: config.baseUrl,
     maxRetries: 0,
   })
 }
@@ -98,12 +98,12 @@ function readConfig(
   config: ConfigService<AppConfig, true>,
 ): ChatConfig | undefined {
   const apiKey = config.get('AI_API_KEY', { infer: true })
-  const rawBaseURL = config.get('AI_BASE_URL', { infer: true })
+  const rawBaseUrl = config.get('AI_BASE_URL', { infer: true })
   const model = config.get('AI_MODEL', { infer: true })
 
-  if (apiKey === undefined || rawBaseURL === undefined) {
+  if (apiKey === undefined || rawBaseUrl === undefined) {
     return undefined
   }
 
-  return { apiKey, baseURL: rawBaseURL.replace(/\/+$/, ''), model }
+  return { apiKey, baseUrl: rawBaseUrl.replace(/\/+$/, ''), model }
 }

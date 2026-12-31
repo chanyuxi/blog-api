@@ -4,7 +4,7 @@ import { and, eq, sql } from 'drizzle-orm'
 
 import { entryLikes } from '@/db/schema/app'
 
-export function selectLike(db: Database, entryId: string, userId: string) {
+export function selectPostLike(db: Database, entryId: string, userId: string) {
   return db
     .select({ userId: entryLikes.userId })
     .from(entryLikes)
@@ -12,7 +12,7 @@ export function selectLike(db: Database, entryId: string, userId: string) {
     .limit(1)
 }
 
-export function selectLikeCount(db: Database, entryId: string) {
+export function selectPostLikeCount(db: Database, entryId: string) {
   return db
     .select({ value: sql<number>`count(*)::int` })
     .from(entryLikes)

@@ -1,21 +1,21 @@
 import type { VerifiedUser } from '@chanyuxi/blog-contracts/auth'
 import type {
+  AuthorPostListQuery,
   CreatePostRequest,
   DeletePostResponse,
   PostEditor,
   PostList,
-  PostListQuery,
   PostSummary,
   PublishPostRequest,
   UpdatePostRequest,
 } from '@chanyuxi/blog-contracts/posts'
 
 import {
+  authorPostListQuerySchema,
   createPostRequestSchema,
   deletePostResponseSchema,
   postEditorSchema,
   postIdSchema,
-  postListQuerySchema,
   postListSchema,
   postSummarySchema,
   publishPostRequestSchema,
@@ -41,7 +41,7 @@ import { CurrentUser } from '@/modules/auth/session/decorator'
 import { AuthorPostsService } from '../services/author'
 
 const idPipe = validate(postIdSchema)
-const pagePipe = validate(postListQuerySchema)
+const pagePipe = validate(authorPostListQuerySchema)
 
 @Controller('me/posts')
 export class AuthorPostsController {
@@ -74,7 +74,7 @@ export class AuthorPostsController {
   @SerializeOptions({ schema: postListSchema })
   async mine(
     @CurrentUser() user: VerifiedUser,
-    @Query(pagePipe) page: PostListQuery,
+    @Query(pagePipe) page: AuthorPostListQuery,
   ): Promise<PostList> {
     return this.authorPostsService.listMine(user.id, page.limit, page.cursor)
   }

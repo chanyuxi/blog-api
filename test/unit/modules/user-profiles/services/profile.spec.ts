@@ -2,14 +2,15 @@ import type { UserProfile } from '@/db/schema/app'
 import type { PublicStorage } from '@/infra/storage/interface'
 import type { UserProfilesRepositoryPort } from '@/modules/user-profiles/interface'
 
-import { Buffer } from 'node:buffer'
-
 import { ApiErrorCode } from '@chanyuxi/blog-contracts/api'
+import sharp from 'sharp'
 import { describe, expect, it, vi } from 'vitest'
 
 import { UserProfilesService } from '@/modules/user-profiles/services/profile'
 
-const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+const png = await sharp({
+  create: { background: 'red', channels: 3, height: 10, width: 10 },
+}).png().toBuffer()
 const avatar = `data:image/png;base64,${png.toString('base64')}`
 
 function createRepository(
@@ -28,7 +29,7 @@ function createStorage(overrides: Partial<PublicStorage> = {}): PublicStorage {
   return {
     put: vi.fn().mockResolvedValue({
       key: 'key',
-      url: 'https://storage.example/avatars/user-1/hash.png',
+      url: 'https://storage.example/avatars/user-1/hash.webp',
     }),
     remove: vi.fn().mockResolvedValue(undefined),
     ...overrides,
@@ -128,9 +129,9 @@ describe('user profile service', () => {
 
     expect(storage.put).toHaveBeenCalledWith(
       'avatars',
-      expect.stringMatching(/^user-1\/[0-9a-f]{16}\.png$/),
+      expect.stringMatching(/^user-1\/[0-9a-f]{16}\.webp$/),
       expect.any(Uint8Array),
-      'image/png',
+      'image/webp',
     )
 
     expect(repository.isAvatarUrlUsed).toHaveBeenCalledWith(
@@ -138,6 +139,7 @@ describe('user profile service', () => {
     )
 
     expect(storage.remove).toHaveBeenCalledWith(
+      'avatars',
       'https://storage.example/avatars/old.png',
     )
   })
@@ -171,7 +173,38 @@ describe('user profile service', () => {
     ).rejects.toThrow('database down')
 
     expect(storage.remove).toHaveBeenCalledWith(
-      'https://storage.example/avatars/user-1/hash.png',
+      'avatars',
+      'https://storage.example/avatars/user-1/hash.webp',
     )
+  })
+
+  it('keeps the current image if saving a repeat upload fails', async () => {
+    const repository = createRepository({
+      getByUserId: vi.fn().mockResolvedValue(makeProfile({
+        avatarUrl: 'https://storage.example/avatars/user-1/hash.webp',
+      })),
+      updateByUserId: vi.fn().mockRejectedValue(new Error('database down')),
+    })
+    const storage = createStorage()
+    const service = new UserProfilesService(repository, storage)
+
+    await expect(service.completeSetup('user-1', { avatar, bio: 'Bio' }))
+      .rejects.toThrow('database down')
+
+    expect(storage.remove).not.toHaveBeenCalled()
+  })
+
+  it('rejects a truncated photo before writing an object or updating the profile', async () => {
+    const repository = createRepository()
+    const storage = createStorage()
+    const service = new UserProfilesService(repository, storage)
+
+    await expect(service.completeSetup('user-1', {
+      avatar: 'data:image/png;base64,iVBORw0KGgo=',
+      bio: 'Bio',
+    })).rejects.toMatchObject({ status: 400 })
+
+    expect(storage.put).not.toHaveBeenCalled()
+    expect(repository.updateByUserId).not.toHaveBeenCalled()
   })
 })

@@ -26,6 +26,10 @@ export class HttpError extends Error {
     return new HttpError(502, message)
   }
 
+  static boostLimitReached() {
+    return new HttpError(409, 'Boost limit reached', { code: ApiErrorCode.BoostLimitReached })
+  }
+
   static conflict(message: string, fields?: ErrorFields) {
     return new HttpError(409, message, { fields })
   }

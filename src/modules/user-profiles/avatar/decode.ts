@@ -7,33 +7,28 @@ import { createHash } from 'node:crypto'
 import { ApiErrorCode } from '@chanyuxi/blog-contracts/api'
 import {
   MAX_PROFILE_AVATAR_BYTES,
+  MAX_PROFILE_AVATAR_ENCODED_LENGTH,
   PROFILE_AVATAR_MIME_TYPES,
 } from '@chanyuxi/blog-contracts/profiles'
 
 import { HttpError } from '@/core/http/error'
+import { encodeWebp } from '@/infra/images/webp'
 
-const dataUrlPattern
-  = /^data:(image\/(?:webp|png|jpeg));base64,([A-Za-z0-9+/=]+)$/
+const DATA_URL_PATTERN
+  = /^data:(image\/(?:webp|png|jpeg));base64,([A-Za-z0-9+/]+={0,2})$/
 
-const magicBytes: Record<ProfileAvatarMimeType, Array<number>> = {
+const MAGIC_BYTES: Record<ProfileAvatarMimeType, Array<number>> = {
   'image/jpeg': [0xff, 0xd8, 0xff],
   'image/png': [0x89, 0x50, 0x4e, 0x47],
   'image/webp': [0x52, 0x49, 0x46, 0x46],
 }
 
-const extensions: Record<ProfileAvatarMimeType, string> = {
-  'image/jpeg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-}
+export async function decodeAvatarDataUrl(dataUrl: string): Promise<DecodedAvatar> {
+  if (dataUrl.length > MAX_PROFILE_AVATAR_ENCODED_LENGTH) {
+    throw invalidAvatar()
+  }
 
-/**
- * Decode and validate an avatar data URL produced by the crop editor. The
- * declared MIME type is trusted only after the magic bytes confirm it, and
- * the content hash doubles as a cache-busting key part.
- */
-export function decodeAvatarDataUrl(dataUrl: string): DecodedAvatar {
-  const match = dataUrlPattern.exec(dataUrl)
+  const match = DATA_URL_PATTERN.exec(dataUrl)
 
   if (!match) {
     throw invalidAvatar()
@@ -49,24 +44,13 @@ export function decodeAvatarDataUrl(dataUrl: string): DecodedAvatar {
     throw invalidAvatar()
   }
 
-  let bytes: Uint8Array
+  const bytes = Buffer.from(base64, 'base64')
 
-  try {
-    if (base64.length % 4 === 1) {
-      throw new Error('Invalid base64 length')
-    }
-
-    bytes = new Uint8Array(Buffer.from(base64, 'base64'))
-  }
-  catch {
+  if (bytes.byteLength > MAX_PROFILE_AVATAR_BYTES || bytes.toString('base64') !== base64) {
     throw invalidAvatar()
   }
 
-  if (bytes.byteLength === 0 || bytes.byteLength > MAX_PROFILE_AVATAR_BYTES) {
-    throw invalidAvatar()
-  }
-
-  if (!startsWith(bytes, magicBytes[contentType])) {
+  if (!startsWith(bytes, MAGIC_BYTES[contentType])) {
     throw invalidAvatar()
   }
 
@@ -78,11 +62,21 @@ export function decodeAvatarDataUrl(dataUrl: string): DecodedAvatar {
     throw invalidAvatar()
   }
 
+  const webp = await encodeWebp(bytes, contentType, {
+    fit: 'cover',
+    maxBytes: 256 * 1024,
+    maxEdge: 512,
+    maxInputPixels: 4096 * 4096,
+    quality: 82,
+  }).catch(() => {
+    throw invalidAvatar()
+  })
+
   return {
-    bytes,
-    contentHash: createHash('sha256').update(bytes).digest('hex').slice(0, 16),
-    contentType,
-    extension: extensions[contentType],
+    bytes: webp,
+    contentHash: createHash('sha256').update(webp).digest('hex').slice(0, 16),
+    contentType: 'image/webp',
+    extension: 'webp',
   }
 }
 

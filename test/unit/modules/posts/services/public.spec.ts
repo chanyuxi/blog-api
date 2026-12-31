@@ -33,7 +33,7 @@ describe('public posts service', () => {
 
     const service = new PublicPostsService(repository)
 
-    const result = await service.getPublic('post-1')
+    const result = await service.getPublicDetail('post-1')
 
     const call = vi.mocked(repository.updateCompiled).mock.calls[0]
 
@@ -52,7 +52,7 @@ describe('public posts service', () => {
 
     const service = new PublicPostsService(repository)
 
-    await expect(service.getPublic('post-1')).rejects.toMatchObject({
+    await expect(service.getPublicDetail('post-1')).rejects.toMatchObject({
       code: ApiErrorCode.NotFound,
       status: 404,
     })
@@ -67,12 +67,12 @@ describe('public posts service', () => {
     vi.mocked(repository.listPublished).mockResolvedValue([summary, other])
 
     const service = new PublicPostsService(repository)
-    const result = await service.listPublished(1, cursor, 'hello')
+    const result = await service.listPublished({ cursor, limit: 1, search: 'hello' })
 
     expect(repository.listPublished).toHaveBeenCalledWith(
       2,
       { createdAt: updatedAt, id: other.id, publishedAt: updatedAt },
-      'hello',
+      { search: 'hello' },
     )
 
     expect(result.items.map(item => item.id)).toEqual([summary.id])
@@ -86,7 +86,7 @@ describe('public posts service', () => {
     const service = new PublicPostsService(repository)
 
     await expect(
-      service.listPublished(20, 'not-a-cursor', ''),
+      service.listPublished({ cursor: 'not-a-cursor', limit: 20, search: '' }),
     ).rejects.toMatchObject({
       code: ApiErrorCode.InvalidRequest,
       status: 400,
@@ -99,7 +99,7 @@ describe('public posts service', () => {
     const repository = createRepository()
 
     await expect(
-      new PublicPostsService(repository).getPublic('missing'),
+      new PublicPostsService(repository).getPublicDetail('missing'),
     ).rejects.toMatchObject({ code: ApiErrorCode.NotFound, status: 404 })
 
     expect(repository.updateCompiled).not.toHaveBeenCalled()
@@ -114,7 +114,7 @@ describe('public posts service', () => {
       makeDetail({ contentMd, sourceHash, status: 'published' }),
     )
 
-    const result = await new PublicPostsService(repository).getPublic('post-1')
+    const result = await new PublicPostsService(repository).getPublicDetail('post-1')
 
     expect(repository.getDetailById).toHaveBeenCalledWith('post-1')
     expect(result.content).toEqual([])

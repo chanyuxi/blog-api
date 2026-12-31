@@ -1,36 +1,34 @@
 import type { AuthConfig, AuthEmail } from '../interface'
 
+import { Logger } from '@nestjs/common'
 import { createTransport } from 'nodemailer'
 
 export function createEmailSender(config: AuthConfig) {
-  const host = config.get('SMTP_HOST', { infer: true })
+  const environment = config.get('NODE_ENV', { infer: true })
 
-  if (host === undefined) {
-    return undefined
+  if (environment !== 'production') {
+    return async (to: string, message: AuthEmail) => {
+      if (environment === 'development') {
+        Logger.log(`${message.subject} for ${to}\n${message.text}`, 'AuthEmail')
+      }
+    }
   }
 
+  const from = config.getOrThrow('SMTP_FROM', { infer: true })
   const mail = createTransport({
     auth: {
-      pass: config.get('SMTP_PASSWORD', { infer: true }),
-      user: config.get('SMTP_USER', { infer: true }),
+      pass: config.getOrThrow('SMTP_PASSWORD', { infer: true }),
+      user: config.getOrThrow('SMTP_USER', { infer: true }),
     },
     connectionTimeout: 10000,
-    host,
-    port: config.get('SMTP_PORT', { infer: true }),
-
+    host: config.getOrThrow('SMTP_HOST', { infer: true }),
+    port: config.getOrThrow('SMTP_PORT', { infer: true }),
     requireTLS: true,
-
-    secure: config.get('SMTP_SECURE', { infer: true }),
+    secure: config.getOrThrow('SMTP_SECURE', { infer: true }),
     socketTimeout: 15000,
   })
 
-  return (subject: string) =>
-    async ({ url, user }: AuthEmail) => {
-      await mail.sendMail({
-        from: config.get<string>('SMTP_FROM'),
-        subject,
-        text: `${subject}\n\n${url}`,
-        to: user.email,
-      })
-    }
+  return async (to: string, message: AuthEmail) => {
+    await mail.sendMail({ from, to, ...message })
+  }
 }

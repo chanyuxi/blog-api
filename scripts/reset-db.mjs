@@ -47,15 +47,18 @@ async function resetDatabase() {
     // Keep the scope explicit. A foreign key from another table must abort the reset.
     await client.query(`
       TRUNCATE TABLE
-        app.entries,
+        app.comment_boosts,
+        app.comment_likes,
+        app.entry_boosts,
         app.entry_comments,
+        app.entry_hashtags,
         app.entry_likes,
         app.entry_renders,
-        app.entry_tags,
+        app.entries,
+        app.hashtags,
         app.profiles,
         app.site_counters,
         app.site_metrics_daily,
-        app.tags,
         auth.account,
         auth.session,
         auth."user",

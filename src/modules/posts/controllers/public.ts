@@ -26,11 +26,7 @@ export class PublicPostsController {
   @PublicCache()
   @SerializeOptions({ schema: postListSchema })
   async published(@Query(validate(postListQuerySchema)) page: PostListQuery): Promise<PostList> {
-    return this.publicPostsService.listPublished(
-      page.limit,
-      page.cursor,
-      page.search,
-    )
+    return this.publicPostsService.listPublished(page)
   }
 
   @Get(':id')
@@ -40,6 +36,6 @@ export class PublicPostsController {
   async read(
     @Param('id', validate(postIdSchema)) id: string,
   ): Promise<PostDetail> {
-    return this.publicPostsService.getPublic(id)
+    return this.publicPostsService.getPublicDetail(id)
   }
 }

@@ -5,11 +5,13 @@ import type { RedisClientType } from 'redis'
 import { Logger } from '@nestjs/common'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { emailOTP } from 'better-auth/plugins/email-otp'
 
 import { authSchema } from '@/db/schema/auth'
 
 import { createEmailSender } from './adapters/email'
 import { createRedisSecondaryStorage } from './adapters/secondary-storage'
+import { toPasswordResetEmail, toVerificationEmail, VERIFICATION_MINUTES } from './mapper'
 
 export type Auth = ReturnType<typeof createAuth>
 
@@ -40,21 +42,38 @@ export function createAuth(
       schema: authSchema,
       transaction: true,
     }),
+    // Only registration uses codes. Resends go through /send-verification-email.
+    disabledPaths: [
+      '/sign-in/email-otp',
+      '/email-otp/send-verification-otp',
+      '/email-otp/request-password-reset',
+      '/email-otp/reset-password',
+      '/forget-password/email-otp',
+    ],
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 10,
-      requireEmailVerification: Boolean(send),
+      requireEmailVerification: true,
       revokeSessionsOnPasswordReset: true,
-      sendResetPassword: send?.('Reset your password'),
+      sendResetPassword: ({ url, user }) => send(user.email, toPasswordResetEmail(url)),
     },
-    emailVerification: send
-      ? {
-          sendOnSignUp: true,
-          sendVerificationEmail: send('Verify your email address'),
-        }
-      : undefined,
+    emailVerification: {
+      autoSignInAfterVerification: true,
+      sendOnSignUp: true,
+    },
 
     logger: { level: 'warn', log: logAuth },
+
+    plugins: [
+      emailOTP({
+        disableSignUp: true,
+        expiresIn: VERIFICATION_MINUTES * 60,
+        otpLength: 6,
+        overrideDefaultEmailVerification: true,
+        sendVerificationOTP: ({ email, otp }) => send(email, toVerificationEmail(otp)),
+        storeOTP: 'hashed',
+      }),
+    ],
 
     rateLimit: {
       enabled: true,

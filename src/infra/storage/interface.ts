@@ -1,18 +1,18 @@
-import type { PUBLIC_BUCKETS } from './public-storage'
+import type { PUBLIC_IMAGE_PREFIXES } from './public-storage'
 
-export type PublicBucket = keyof typeof PUBLIC_BUCKETS
+export type PublicImagePrefix = (typeof PUBLIC_IMAGE_PREFIXES)[number]
 
 export interface PublicStorage {
-  /** Upload the bytes to a public bucket and return the key and public URL. */
+  /** Upload a content-addressed image and return its full object key and CDN URL. */
   put: (
-    bucket: PublicBucket,
+    prefix: PublicImagePrefix,
     key: string,
     body: Uint8Array,
     contentType: string,
   ) => Promise<StoredObject>
 
-  /** Delete a managed object by URL and ignore URLs outside the configured buckets. */
-  remove: (url: string) => Promise<void>
+  /** Ignore URLs outside the caller's prefix on the configured public origin. */
+  remove: (prefix: PublicImagePrefix, url: string) => Promise<void>
 }
 
 export interface StoredObject {

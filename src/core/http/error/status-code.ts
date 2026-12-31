@@ -1,6 +1,6 @@
 import { ApiErrorCode } from '@chanyuxi/blog-contracts/api'
 
-const codesByStatus: Partial<Record<number, ApiErrorCode>> = {
+const CODES_BY_STATUS: Partial<Record<number, ApiErrorCode>> = {
   400: ApiErrorCode.InvalidRequest,
   401: ApiErrorCode.Unauthenticated,
   403: ApiErrorCode.Forbidden,
@@ -15,6 +15,6 @@ const codesByStatus: Partial<Record<number, ApiErrorCode>> = {
 
 /** Supply the default API code when an error has no more specific code. */
 export function errorCodeForStatus(status: number): ApiErrorCode {
-  return codesByStatus[status]
+  return CODES_BY_STATUS[status]
     ?? (status >= 500 ? ApiErrorCode.InternalError : ApiErrorCode.HttpError)
 }

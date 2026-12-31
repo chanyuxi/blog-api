@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { toChatStream } from '@/modules/chat/completion/stream'
+import { createChatStream } from '@/modules/chat/completion/stream'
 
 function chunk(content: null | string, finishReason: null | string = null) {
   return {
@@ -35,10 +35,10 @@ async function collect(stream: ReadableStream<Uint8Array>) {
     .map(line => JSON.parse(line) as object)
 }
 
-describe('toChatStream', () => {
+describe('createChatStream', () => {
   it('streams deltas and a completion event', async () => {
     const abort = vi.fn()
-    const stream = toChatStream(
+    const stream = createChatStream(
       chunks(chunk('Hello'), chunk(' world', 'stop')) as never,
       abort,
     )
@@ -61,7 +61,7 @@ describe('toChatStream', () => {
       [],
     ]) {
       const events = await collect(
-        toChatStream(chunks(...values) as never, () => {}),
+        createChatStream(chunks(...values) as never, () => {}),
       )
 
       expect(events.at(-1)).toEqual({ type: 'error' })
@@ -75,7 +75,7 @@ describe('toChatStream', () => {
       throw new Error('network')
     })()
 
-    const events = await collect(toChatStream(upstream as never, () => {}))
+    const events = await collect(createChatStream(upstream as never, () => {}))
 
     expect(events).toEqual([
       { content: 'partial', type: 'delta' },

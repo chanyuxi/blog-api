@@ -43,6 +43,13 @@
       "when": 1798642315194,
       "tag": "0005_comment_replies_and_likes",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798682029289,
+      "tag": "0006_post_categories_hashtags_boosts",
+      "breakpoints": true
     }
   ]
 }

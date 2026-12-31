@@ -18,16 +18,17 @@ import { HttpError } from '@/core/http/error'
 import { UserProfilesService } from '@/modules/user-profiles/services/profile'
 import { paginate } from '@/shared/pagination/paginate'
 
-import { toComment, toCommentThreads } from '../comments/mapper'
+import { toComment, toCommentThreadList } from '../comments/mapper'
 import { commentCursor, replyCursor } from '../comments/pagination'
+import {
+  COMMENT_NOT_FOUND_MESSAGE,
+  FORBIDDEN_DELETE_COMMENT_MESSAGE,
+  POST_NOT_FOUND_MESSAGE,
+  REPLY_TARGET_NOT_FOUND_MESSAGE,
+} from '../messages'
 import { CommentsRepository } from '../repository/comments'
 
 const MODERATOR_ROLES: ReadonlySet<UserRole> = new Set(['admin', 'owner'])
-
-const commentNotFoundMessage = 'Comment not found'
-const forbiddenMessage = 'You do not have permission to delete this comment'
-const targetNotFoundMessage = 'The comment being replied to was not found'
-const postNotFoundMessage = 'Post not found'
 
 @Injectable()
 export class CommentsService {
@@ -51,11 +52,11 @@ export class CommentsService {
     })
 
     if (comment === 'postNotFound') {
-      throw HttpError.notFound(postNotFoundMessage)
+      throw HttpError.notFound(POST_NOT_FOUND_MESSAGE)
     }
 
     if (comment === 'targetNotFound') {
-      throw HttpError.invalidRequest(targetNotFoundMessage, [
+      throw HttpError.invalidRequest(REPLY_TARGET_NOT_FOUND_MESSAGE, [
         { code: ApiErrorCode.NotFound, path: 'replyToId' },
       ])
     }
@@ -72,14 +73,14 @@ export class CommentsService {
     const comment = await this.commentsRepository.getCommentById(commentId)
 
     if (!comment || comment.entryId !== entryId) {
-      throw HttpError.notFound(commentNotFoundMessage)
+      throw HttpError.notFound(COMMENT_NOT_FOUND_MESSAGE)
     }
 
     if (comment.author.id !== userId) {
       const role = await this.userProfilesService.getRole(userId)
 
       if (role === undefined || !MODERATOR_ROLES.has(role)) {
-        throw HttpError.forbidden(forbiddenMessage)
+        throw HttpError.forbidden(FORBIDDEN_DELETE_COMMENT_MESSAGE)
       }
     }
 
@@ -100,16 +101,18 @@ export class CommentsService {
         return this.commentsRepository.listTopLevelComments(entryId, take, after, viewerId)
       },
     })
-    const replies
-      = roots.length === 0
-        ? []
-        : await this.commentsRepository.listReplyPreviews(
-            entryId,
-            roots.map(root => root.id),
-            viewerId,
-          )
 
-    return { items: toCommentThreads(roots, replies), nextCursor }
+    if (!roots.length) {
+      return { items: [], nextCursor }
+    }
+
+    const rootIds = roots.map(root => root.id)
+    const [replies, boosts] = await Promise.all([
+      this.commentsRepository.listReplyPreviews(entryId, rootIds, viewerId),
+      this.commentsRepository.listBoostPreviews(entryId, rootIds, viewerId),
+    ])
+
+    return { items: toCommentThreadList(roots, replies, boosts, viewerId), nextCursor }
   }
 
   async listReplies(
@@ -126,7 +129,7 @@ export class CommentsService {
         const rows = await this.commentsRepository.listReplies(entryId, rootId, take, after, viewerId)
 
         if (!rows) {
-          throw HttpError.notFound(commentNotFoundMessage)
+          throw HttpError.notFound(COMMENT_NOT_FOUND_MESSAGE)
         }
 
         return rows
@@ -140,7 +143,7 @@ export class CommentsService {
     const state = await this.commentsRepository.setLike(entryId, commentId, userId, liked)
 
     if (!state) {
-      throw HttpError.notFound(commentNotFoundMessage)
+      throw HttpError.notFound(COMMENT_NOT_FOUND_MESSAGE)
     }
 
     return state
@@ -148,7 +151,7 @@ export class CommentsService {
 
   private async requirePublishedPost(entryId: string) {
     if (!await this.commentsRepository.isPublishedPost(entryId)) {
-      throw HttpError.notFound(postNotFoundMessage)
+      throw HttpError.notFound(POST_NOT_FOUND_MESSAGE)
     }
   }
 }

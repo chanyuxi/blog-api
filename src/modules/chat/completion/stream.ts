@@ -6,16 +6,16 @@ import { Logger } from '@nestjs/common'
 const logger = new Logger('ChatStream')
 
 /** The SDK parses SSE; the browser receives only text, completion, or failure. */
-export function toChatStream(
+export function createChatStream(
   upstream: AsyncIterable<OpenAI.ChatCompletionChunk>,
   abortProvider: () => void,
 ) {
   const encoder = new TextEncoder()
-  let cancelled = false
+  let isCancelled = false
 
   return new ReadableStream<Uint8Array>({
     cancel() {
-      cancelled = true
+      isCancelled = true
       abortProvider()
     },
 
@@ -26,7 +26,7 @@ export function toChatStream(
 
       // Blank lines keep an idle connection active while a model is thinking.
       const heartbeat = setInterval(() => {
-        if (cancelled) {
+        if (isCancelled) {
           return
         }
 
@@ -34,16 +34,16 @@ export function toChatStream(
           controller.enqueue(encoder.encode('\n'))
         }
         catch {
-          cancelled = true
+          isCancelled = true
           abortProvider()
         }
       }, 15_000)
 
       try {
-        await forwardReply(upstream, send, () => cancelled)
+        await forwardReply(upstream, send, () => isCancelled)
       }
       catch (error) {
-        if (!cancelled) {
+        if (!isCancelled) {
           logger.error(
             'AI stream failed',
             error instanceof Error ? error.stack : undefined,
@@ -56,7 +56,7 @@ export function toChatStream(
         clearInterval(heartbeat)
         abortProvider()
 
-        if (!cancelled) {
+        if (!isCancelled) {
           controller.close()
         }
       }
@@ -69,7 +69,7 @@ async function forwardReply(
   send: (event: ChatStreamEvent) => void,
   isCancelled: () => boolean,
 ) {
-  let completed = false
+  let isCompleted = false
   let hasText = false
 
   for await (const chunk of upstream) {
@@ -87,7 +87,7 @@ async function forwardReply(
 
     // Token-limited or filtered replies remain retryable, not complete.
     if (choice?.finish_reason === 'stop') {
-      completed = true
+      isCompleted = true
     }
   }
 
@@ -95,7 +95,7 @@ async function forwardReply(
     return
   }
 
-  if (!completed || !hasText) {
+  if (!isCompleted || !hasText) {
     throw new Error('AI stream ended without a complete answer')
   }
 
